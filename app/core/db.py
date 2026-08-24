@@ -59,12 +59,14 @@ def execute_query(query, params=None):
     finally:
         conn.close()
 
+import copy
+
 def fetch_one(query, params=None):
     is_select = query.strip().upper().startswith("SELECT")
     if is_select:
         cache_key = _make_cache_key(query, params)
         if cache_key in query_cache:
-            return query_cache[cache_key]
+            return copy.deepcopy(query_cache[cache_key])
 
     conn = get_connection()
     try:
@@ -73,7 +75,7 @@ def fetch_one(query, params=None):
             result = cursor.fetchone()
             
             if is_select:
-                query_cache[cache_key] = result
+                query_cache[cache_key] = copy.deepcopy(result)
                 
             return result
     finally:
@@ -84,7 +86,7 @@ def fetch_all(query, params=None):
     if is_select:
         cache_key = _make_cache_key(query, params)
         if cache_key in query_cache:
-            return query_cache[cache_key]
+            return copy.deepcopy(query_cache[cache_key])
 
     conn = get_connection()
     try:
@@ -93,7 +95,7 @@ def fetch_all(query, params=None):
             result = cursor.fetchall()
             
             if is_select:
-                query_cache[cache_key] = result
+                query_cache[cache_key] = copy.deepcopy(result)
                 
             return result
     finally:

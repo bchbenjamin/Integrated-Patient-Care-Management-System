@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% import 'components/chat.html' as chat %}
+
+{% block extra_head %}
+<style>
+/* Override the floating widget styles to make it a static, regular page view */
+.chat-widget-container {
+    position: relative !important;
+    bottom: auto !important;
+    right: auto !important;
+    width: 100% !important;
+    height: 100% !important;
+}
+.chat-widget-fab {
+    display: none !important;
+}
+.chat-panel {
+    display: flex !important;
+    position: relative !important;
+    width: 100% !important;
+    height: calc(100vh - 64px) !important;
+    bottom: auto !important;
+    right: auto !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    max-height: none !important;
+    animation: none !important;
+}
+.chat-panel.minimized {
+    height: calc(100vh - 64px) !important;
+    width: 100% !important;
+    border-radius: 0 !important;
+    cursor: default !important;
+}
+.chat-panel-header {
+    border-top: none;
+    border-radius: 0;
+}
+/* Hide the minimize and close buttons in the dedicated view */
+.chat-panel-header .btn-icon[title="Minimize Chat"],
+.chat-panel-header .btn-icon[onclick*="document.getElementById('chat-panel').classList.remove"] {
+    display: none !important;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="width: 100%; height: 100%;">
+    <!-- Include the AI chat component inline -->
+    {{ chat.ai_chat(user_name=user.full_name, endpoint=('/doctor_chat' if user.role == 'doctor' else '/chat')) }}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Initialize the chat to start active immediately since it's a dedicated page
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('chat-panel').classList.add('active');
+        document.getElementById('chat-input').focus();
+    });
+</script>
+{% endblock %}

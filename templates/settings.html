@@ -129,7 +129,7 @@
             <div class="integration-item">
                 <div class="integration-info">
                     <div class="integration-icon">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                        <img src="https://upload.wikimedia.org/wikipedia/commons/a/a5/Google_Calendar_icon_%282020%29.svg" alt="Google Calendar" width="28" height="28">
                     </div>
                     <div class="integration-details">
                         <h4>Google Calendar <span class="status-badge {% if integrations and integrations.google_calendar %}status-connected{% else %}status-disconnected{% endif %}">{% if integrations and integrations.google_calendar %}Connected{% else %}Disconnected{% endif %}</span></h4>
@@ -146,10 +146,11 @@
             </div>
 
             <!-- Google Health -->
+            {% if user.role != 'admin' %}
             <div class="integration-item">
                 <div class="integration-info">
                     <div class="integration-icon">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+                        <img src="https://upload.wikimedia.org/wikipedia/commons/d/df/Google_Fit_icon_%282018%29.svg" alt="Google Health" width="28" height="28">
                     </div>
                     <div class="integration-details">
                         <h4>Google Health <span class="status-badge {% if integrations and integrations.google_health %}status-connected{% else %}status-disconnected{% endif %}">{% if integrations and integrations.google_health %}Connected{% else %}Disconnected{% endif %}</span></h4>
@@ -164,6 +165,7 @@
                     {% endif %}
                 </div>
             </div>
+            {% endif %}
 
 
         {% endcall %}

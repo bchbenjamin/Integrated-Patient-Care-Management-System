@@ -40,14 +40,17 @@ const EaseVoice = (function() {
 
                 if (lang.includes('en-us') || lang.includes('en-gb')) {
                     score = 0;
-                    if (name.includes('samantha') || name.includes('karen') || name.includes('daniel')) {
-                        score = 1;
+                    if (name.includes('female') || name.includes('samantha') || name.includes('karen') || name.includes('zira')) {
+                        score = 7;
                     }
-                    if (name.includes('google')) {
-                        score = 2;
+                    if (name.includes('google') && name.includes('us english') && name.includes('female')) {
+                        score = 8;
                     }
-                    if (name.includes('natural') || name.includes('premium')) {
-                        score = 3;
+                    if (name.includes('microsoft') && name.includes('natural')) {
+                        score = 9;
+                    }
+                    if (name.includes('natural') || name.includes('neural')) {
+                        score = 10;
                     }
                 }
 
@@ -71,9 +74,9 @@ const EaseVoice = (function() {
             speechSynthesis.onvoiceschanged = populateVoices;
         }
 
-        // Toggle listener
         const toggle = document.getElementById('voice-toggle');
         if (toggle) {
+            ttsEnabled = toggle.checked;
             toggle.addEventListener('change', function() {
                 ttsEnabled = this.checked;
             });
@@ -101,7 +104,7 @@ const EaseVoice = (function() {
                 utterance.voice = voices[selectedVoiceIndex];
             }
             utterance.rate = 0.95;
-            utterance.pitch = 1.05;
+            utterance.pitch = 1.15;
 
             if (onProgress) {
                 utterance.onboundary = function(event) {
@@ -205,7 +208,7 @@ const EaseVoice = (function() {
         }
 
         recognition = new SpeechRecognition();
-        recognition.continuous = true;
+        recognition.continuous = false;
         recognition.interimResults = true;
         recognition.lang = 'en-US';
 
@@ -272,6 +275,62 @@ const EaseVoice = (function() {
         updateRecordingUI();
     }
 
+    let directCallback = null;
+    let fsRecognition = null;
+    
+    let silenceTimeout = null;
+    
+    function startDirectRecognition(callback) {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) return;
+        
+        directCallback = callback;
+        if (!fsRecognition) {
+            fsRecognition = new SpeechRecognition();
+            fsRecognition.continuous = true;
+            fsRecognition.interimResults = true;
+            fsRecognition.lang = 'en-US';
+            
+            fsRecognition.onresult = function(event) {
+                let finalTrans = '';
+                let interimTrans = '';
+                for (let i = 0; i < event.results.length; i++) {
+                    if (event.results[i].isFinal) {
+                        finalTrans += event.results[i][0].transcript;
+                    } else {
+                        interimTrans += event.results[i][0].transcript;
+                    }
+                }
+                const text = finalTrans + interimTrans;
+                if(directCallback) directCallback(text, false);
+                
+                // Clear existing timeout
+                if (silenceTimeout) clearTimeout(silenceTimeout);
+                // Set new timeout for 1.5 seconds of silence
+                if (text.trim()) {
+                    silenceTimeout = setTimeout(() => {
+                        fsRecognition.stop();
+                    }, 1500);
+                }
+            };
+            
+            fsRecognition.onend = function() {
+                if (silenceTimeout) clearTimeout(silenceTimeout);
+                if(directCallback) directCallback('', true);
+                isRecording = false;
+            };
+        }
+        
+        isRecording = true;
+        if (silenceTimeout) clearTimeout(silenceTimeout);
+        fsRecognition.start();
+    }
+    
+    function stopDirectRecognition() {
+        if(fsRecognition) fsRecognition.stop();
+        isRecording = false;
+    }
+
     // Initialize on DOM ready
     function init() {
         initTTS();
@@ -294,6 +353,8 @@ const EaseVoice = (function() {
         speakDirect,
         stopSpeaking,
         toggleRecording,
+        startDirectRecognition,
+        stopDirectRecognition,
         isRecording: () => isRecording
     };
 })();

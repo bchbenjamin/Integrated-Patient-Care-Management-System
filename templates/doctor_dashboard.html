@@ -34,8 +34,34 @@
 <div class="dashboard-grid">
     <!-- Left: Calendar (takes 2fr) -->
     <div class="flex-col-h-100">
-        {% call c.card(title='Your Appointments', style='sage') %}
-            <div id='calendar'></div>
+        {% call c.card(title='Upcoming Schedule', style='sage') %}
+            {% if appointments %}
+            <div class="flex-col" style="gap:12px;">
+                {% for apt in appointments %}
+                <div style="background:var(--white); padding:16px; border-radius:12px; border:1px solid var(--border-mist);">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                        <strong>{{ apt.appointment_date }} at {{ apt.appointment_time }}</strong>
+                        <span class="badge" style="background:var(--keylime-wash); color:var(--forest-ink); padding:4px 8px; border-radius:4px; font-size:12px; text-transform:uppercase;">{{ apt.status }}</span>
+                    </div>
+                    <div style="color:var(--charcoal);">Patient: {{ apt.patient_name }}</div>
+                    <div style="margin-top: 12px;">
+                        <form method="POST" action="/update_appointment" style="display:inline;">
+                            <input type="hidden" name="id" value="{{ apt.id }}">
+                            <input type="hidden" name="status" value="completed">
+                            <button type="submit" class="btn-primary" style="padding:4px 12px; font-size:12px;">Complete</button>
+                        </form>
+                        <form method="POST" action="/update_appointment" style="display:inline;">
+                            <input type="hidden" name="id" value="{{ apt.id }}">
+                            <input type="hidden" name="status" value="cancelled">
+                            <button type="submit" class="btn-primary" style="background:var(--white); color:var(--charcoal); border:1px solid var(--charcoal); padding:4px 12px; font-size:12px;">Cancel</button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p style="color:#555;">No upcoming appointments scheduled.</p>
+            {% endif %}
         {% endcall %}
     </div>
     
@@ -58,7 +84,7 @@
             <div class="table-responsive">
                 <table style="width:100%; border-collapse: collapse; text-align:left;">
                     <tr style="border-bottom:1px solid #ccc;">
-                        <th style="padding:8px;">Patient</th>
+                        <th style="padding:8px;">Member</th>
                         <th style="padding:8px;">Medicine</th>
                         <th style="padding:8px;">Dosage & Frequency</th>
                         <th style="padding:8px;">Duration</th>
@@ -99,7 +125,7 @@
         </div>
         <form method="POST" action="/api/prescribe" class="flex-col" style="gap:12px;">
             <div class="form-group">
-                <label style="font-size:12px; font-weight:bold;">Patient</label>
+                <label style="font-size:12px; font-weight:bold;">Member</label>
                 <select name="patient_id" required style="width:100%; padding:6px;">
                     <option value="">-- Select Patient --</option>
                     {% for p in my_patients %}
@@ -126,7 +152,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js'></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         // Medicine Autocomplete
@@ -176,32 +201,7 @@
             }
         });
 
-        var calendarEl = document.getElementById('calendar');
-        var rawAppointments = {{ json_appointments | safe }};
-        var events = rawAppointments.map(function(apt) {
-            return {
-                title: apt.patient_name + ' - ' + apt.status,
-                start: apt.appointment_date + 'T' + apt.appointment_time,
-                backgroundColor: apt.status === 'scheduled' ? '#0f3e17' : '#555',
-                borderColor: 'transparent'
-            };
-        });
-
-        var calendar = new FullCalendar.Calendar(calendarEl, {
-            initialView: 'timeGridWeek',
-            events: events,
-            height: 'auto',
-            contentHeight: 'auto',
-            slotMinTime: '08:00:00',
-            slotMaxTime: '20:00:00',
-            allDaySlot: false,
-            headerToolbar: {
-                left: 'prev,next today',
-                center: 'title',
-                right: 'timeGridWeek,timeGridDay'
-            }
-        });
-        calendar.render();
+        // Calendar removed and replaced by Upcoming Schedule list
 
         if(typeof EaseChat !== 'undefined') {
             EaseChat.init({ endpoint: '/doctor_chat', role: 'doctor' });

@@ -60,8 +60,7 @@ Built with a stunning, custom-designed **Bioluminescent UI**, it rejects the ste
 ## 🚀 Milestones
 
 - **Milestone 2 (Completed):** Entire application successfully migrated from Streamlit to FastAPI + Jinja2 + Vanilla JS/CSS.
-- **Milestone 3 (Completed):** Integrated RxNorm for medicine search proxy, WeasyPrint PDF generation for prescriptions, and standalone `/prescribe` GUI.
-- **Milestone 3.5 (Completed):** Unification of Jinja2 components, CSS variables centralization, PWA manifest addition, and motion/animation integration.
+- **Milestone 3 (Completed):** Integrated RxNorm for medicine search proxy, WeasyPrint PDF generation for prescriptions, standalone `/prescribe` GUI, unification of Jinja2 components, CSS variables centralization, PWA manifest addition, and motion/animation integration.
 - **Milestone 4 (Completed):** Gemini-style synced Voice Mode, Outlook SMTP Email & 2FA system, Tesseract OCR for document parsing, complete migration from emojis to vector SVGs, and rebranding to Patient Care Management System for Healthcare Services.
 
 ---
@@ -113,9 +112,15 @@ After running `seed.py`, you can log in with:
 
 | Role | Email | Password |
 |---|---|---|
-| **Admin** | `admin@ease.health` | `Admin@1234` |
-| **Doctor** | `dr.sharma@ease.health` | `Doctor@123` |
+| **Admin** | `admin@ease.health` | `admin` |
+| **Doctor (Cardiology)** | `dr.sharma@ease.health` | `Doctor@123` |
+| **Doctor (Neurology)** | `dr.patel@ease.health` | `Doctor@123` |
+| **Doctor (Pediatrics)** | `dr.gupta@ease.health` | `Doctor@123` |
 | **Patient** | `rahul.mehta@email.com` | `Patient@123` |
+| **Patient** | `sneha.reddy@email.com` | `Patient@123` |
+| **Patient** | `amit.kumar@email.com` | `Patient@123` |
+| **Patient** | `priya.nair@email.com` | `Patient@123` |
+| **Patient** | `dev.joshi@email.com` | `Patient@123` |
 
 ---
 

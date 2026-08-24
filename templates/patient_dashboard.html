@@ -21,9 +21,24 @@
             {{ health.activity_feed(recent_activities) }}
         {% endif %}
 
-        {% call c.card(title='Your Upcoming Appointments', style='sage', delay='0.1s') %}
-            <div id='calendar'></div>
-            <div class="flex-row" style="gap:12px; margin-top:16px; flex-wrap:wrap;">
+        {% call c.card(title='Upcoming Schedule', style='sage', delay='0.1s') %}
+            {% if appointments %}
+            <div class="flex-col" style="gap:12px;">
+                {% for apt in appointments %}
+                <div style="background:var(--white); padding:16px; border-radius:12px; border:1px solid var(--border-mist);">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+                        <strong>{{ apt.appointment_date }} at {{ apt.appointment_time }}</strong>
+                        <span class="badge" style="background:var(--keylime-wash); color:var(--forest-ink); padding:4px 8px; border-radius:4px; font-size:12px; text-transform:uppercase;">{{ apt.status }}</span>
+                    </div>
+                    <div style="color:var(--charcoal);">Dr. {{ apt.doctor_name }} ({{ apt.specialty }})</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p style="color:#555;">No upcoming appointments scheduled.</p>
+            {% endif %}
+
+            <div class="flex-row" style="gap:12px; margin-top:24px; flex-wrap:wrap;">
                 {{ forms.button('Book Appointment', type='button', style='primary', class='flex-1', kwargs='style="min-width:200px;" onclick="window.location.href=\'/book\'"') }}
                 {{ forms.button('Book via AI', type='button', style='primary', class='flex-1', kwargs='style="min-width:200px; background:var(--color-mint-veil); color:var(--color-forest-ink);" onclick="document.getElementById(\'chat-panel\').classList.add(\'active\'); document.getElementById(\'chat-fab\').style.display=\'none\'; document.getElementById(\'chat-input\').focus(); document.getElementById(\'chat-input\').value = \'I want to book an appointment\'; if(typeof EaseChat !== \'undefined\') EaseChat.sendMessage();"') }}
             </div>
@@ -60,6 +75,13 @@
             <hr style="border: none; border-top: 1px solid var(--color-border-mist); margin: 16px 0;">
             <h4>Current Health Conditions</h4>
             <p style="font-size: 14px; color: #555;">{{ patient.health_condition or 'None recorded.' }}</p>
+            <hr style="border: none; border-top: 1px solid var(--color-border-mist); margin: 16px 0;">
+            <h4>AI Assistant Context</h4>
+            <p style="font-size: 12px; color: #777; margin-top:-8px; margin-bottom: 12px;">This information is used by the AI to personalize your experience.</p>
+            <form method="POST" action="/patient/preferences" style="display: flex; flex-direction: column; gap: 8px;">
+                <textarea name="preferences" rows="3" style="width: 100%; border-radius: 8px; border: 1px solid var(--color-border-mist); padding: 8px; font-family: var(--font-suisse-intl, sans-serif); font-size: 14px; box-sizing: border-box;" placeholder="E.g., I prefer morning appointments, I am allergic to peanuts...">{{ patient.preferences or '' }}</textarea>
+                <button type="submit" class="btn-primary" style="align-self: flex-end; padding: 6px 12px; font-size: 12px; min-height: 32px;">Save Context</button>
+            </form>
         {% endcall %}
         
         {% call c.card(title='My Prescriptions', style='slate', delay='0.2s') %}
@@ -94,38 +116,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js'></script>
 <script>
-    // --- FullCalendar Initialization ---
-    document.addEventListener('DOMContentLoaded', function() {
-        var calendarEl = document.getElementById('calendar');
-        var rawAppointments = {{ json_appointments | safe }};
-        var events = rawAppointments.map(function(apt) {
-            return {
-                title: apt.doctor_name + ' - ' + apt.status,
-                start: apt.appointment_date + 'T' + apt.appointment_time,
-                backgroundColor: apt.status === 'scheduled' ? '#0f3e17' : '#555',
-                borderColor: 'transparent'
-            };
-        });
-        
-        var calendar = new FullCalendar.Calendar(calendarEl, {
-            initialView: 'dayGridMonth',
-            eventSources: [
-                { events: events },
-                {
-                    url: '/api/calendar/medications',
-                    method: 'GET',
-                    failure: function() {
-                        console.warn('Failed to load medication events');
-                    }
-                }
-            ],
-            height: 'auto'
-        });
-        calendar.render();
-    });
-
     // --- EaseChat Initialization ---
     document.addEventListener('DOMContentLoaded', function() {
         if(typeof EaseChat !== 'undefined') {

@@ -7,6 +7,22 @@ import app.services.google_health as gh
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
 
+@router.post("/update_health_condition")
+async def update_health_condition(request: Request, condition: str = Form(...)):
+    user = request.session.get("user")
+    if not user or user['role'] != 'patient':
+        return RedirectResponse("/login")
+    execute_query("UPDATE patients SET health_condition = %s WHERE user_id = %s", (condition, user['id']))
+    return RedirectResponse("/patient_dashboard", status_code=303)
+
+@router.post("/update_preferences")
+async def update_preferences(request: Request, preferences: str = Form(...)):
+    user = request.session.get("user")
+    if not user or user['role'] != 'patient':
+        return RedirectResponse("/login")
+    execute_query("UPDATE patients SET preferences = %s WHERE user_id = %s", (preferences, user['id']))
+    return RedirectResponse("/patient_dashboard", status_code=303)
+
 @router.get("/patient_dashboard", response_class=HTMLResponse)
 async def patient_dashboard_page(request: Request):
     user = request.session.get("user")
@@ -125,11 +141,65 @@ async def admin_dashboard_page(request: Request):
         "appointments": fetch_one("SELECT COUNT(*) as c FROM appointments")['c']
     }
     
+    users = fetch_all("SELECT * FROM users ORDER BY id DESC LIMIT 10")
+    specialties = fetch_all("SELECT * FROM specialties")
+    doctors = fetch_all("SELECT d.*, u.full_name, u.email, s.name as specialty FROM doctors d JOIN users u ON d.user_id = u.id JOIN specialties s ON d.specialty_id = s.id")
+    
     return templates.TemplateResponse(request=request, name="admin_dashboard.html", context={
         "request": request, 
         "user": user,
-        "stats": stats
+        "stats": stats,
+        "users": users,
+        "specialties": specialties,
+        "doctors": doctors
     })
+
+@router.post("/admin/add_doctor")
+async def add_doctor(request: Request, full_name: str = Form(...), email: str = Form(...), specialty_id: int = Form(...), experience_years: int = Form(...)):
+    user = request.session.get("user")
+    if not user or user['role'] != 'admin':
+        return RedirectResponse("/login")
+    
+    # Generate a secure reset token
+    import secrets
+    import string
+    from datetime import datetime, timedelta
+    from app.services.email_service import send_doctor_invite_email
+    
+    # Insert user with a dummy password
+    dummy_pwd = "CHANGE_ME" + secrets.token_hex(8)
+    try:
+        execute_query("INSERT INTO users (full_name, email, password_hash, role) VALUES (%s, %s, %s, 'doctor')", (full_name, email, dummy_pwd))
+        new_user = fetch_one("SELECT id FROM users WHERE email = %s", (email,))
+        
+        # Insert doctor
+        execute_query("INSERT INTO doctors (user_id, specialty_id, experience_years) VALUES (%s, %s, %s)", (new_user['id'], specialty_id, experience_years))
+        
+        # Generate token (in a real app, save this to a reset_tokens table, here we just pass it)
+        reset_token = secrets.token_urlsafe(32)
+        
+        # Send Email
+        send_doctor_invite_email(email, full_name, reset_token)
+    except Exception as e:
+        print(f"Error adding doctor: {e}")
+        pass
+        
+    return RedirectResponse("/admin_dashboard", status_code=303)
+
+@router.post("/admin/mark_order_collected")
+async def mark_order_collected(request: Request, email: str = Form(...), name: str = Form(...)):
+    user = request.session.get("user")
+    if not user or user['role'] != 'admin':
+        return RedirectResponse("/login")
+    
+    from app.services.email_service import send_medicine_collected_email
+    try:
+        send_medicine_collected_email(email, name)
+    except Exception as e:
+        print(f"Error sending email: {e}")
+        pass
+    
+    return RedirectResponse("/admin_dashboard", status_code=303)
 
 @router.post("/update_availability")
 async def update_availability(request: Request, availability: str = Form(...)):
@@ -283,6 +353,11 @@ async def prescribe_medication(
         return RedirectResponse("/login")
         
     doctor = fetch_one("SELECT id FROM doctors WHERE user_id = %s", (user['id'],))
+    
+    appt = fetch_one("SELECT id FROM appointments WHERE patient_id = %s AND doctor_id = %s AND status = 'scheduled'", (patient_id, doctor['id']))
+    if not appt:
+        return RedirectResponse("/doctor_dashboard?error=no_active_appointment", status_code=303)
+
     execute_query(
         "INSERT INTO prescriptions (patient_id, doctor_id, medicine_name, dosage, frequency, duration_days) VALUES (%s, %s, %s, %s, %s, %s)",
         (patient_id, doctor['id'], medicine_name, dosage, frequency, duration_days)
@@ -297,6 +372,15 @@ async def log_medication(request: Request, prescription_id: int = Form(...)):
         
     import datetime
     now = datetime.datetime.now()
+    
+    # Check if already logged for today
+    existing = fetch_one(
+        "SELECT id FROM medication_logs WHERE prescription_id = %s AND date_taken = %s",
+        (prescription_id, now.date())
+    )
+    if existing:
+        return RedirectResponse("/patient_dashboard", status_code=303)
+        
     try:
         execute_query(
             "INSERT INTO medication_logs (prescription_id, date_taken, time_taken) VALUES (%s, %s, %s)",
@@ -305,3 +389,78 @@ async def log_medication(request: Request, prescription_id: int = Form(...)):
     except Exception:
         pass # Probably duplicate for today
     return RedirectResponse("/patient_dashboard", status_code=303)
+
+@router.post("/api/medication/log_doctor")
+async def log_medication_doctor(request: Request, prescription_id: int = Form(...), date_taken: str = Form(...)):
+    user = request.session.get("user")
+    if not user or user['role'] != 'doctor':
+        return RedirectResponse("/login")
+        
+    import datetime
+    now = datetime.datetime.now()
+    try:
+        execute_query(
+            "INSERT INTO medication_logs (prescription_id, date_taken, time_taken) VALUES (%s, %s, %s)",
+            (prescription_id, date_taken, now.time())
+        )
+    except Exception:
+        pass
+    return RedirectResponse("/doctor_dashboard", status_code=303)
+
+@router.post("/patient/preferences")
+async def update_patient_preferences(request: Request, preferences: str = Form(...)):
+    user = request.session.get("user")
+    if not user or user['role'] != 'patient':
+        return RedirectResponse("/login")
+    execute_query("UPDATE patients SET preferences = %s WHERE user_id = %s", (preferences, user['id']))
+    return RedirectResponse("/patient_dashboard", status_code=303)
+
+@router.get("/cart", response_class=HTMLResponse)
+async def cart_page(request: Request):
+    user = request.session.get("user")
+    if not user:
+        return RedirectResponse("/login")
+    return templates.TemplateResponse(request=request, name="cart.html", context={"request": request, "user": user})
+
+from fastapi.responses import JSONResponse
+@router.post("/patient/checkout")
+async def process_checkout(request: Request):
+    user = request.session.get("user")
+    if not user or user['role'] != 'patient':
+        return JSONResponse({"status": "error", "message": "Unauthorized"}, status_code=401)
+    
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+        
+    items = data.get("items", [])
+    
+    from app.services.email_service import send_medicine_purchase_email
+    
+    summary_lines = []
+    total = 0
+    for item in items:
+        med_id = item.get("medicine_id")
+        qty = item.get("quantity", 1)
+        name = item.get("name", "Unknown")
+        price = item.get("price", 0)
+        
+        line_total = qty * price
+        total += line_total
+        
+        summary_lines.append(f"- {name} (Qty: {qty}) - ₹{line_total:.2f}")
+        
+        if med_id:
+            execute_query("UPDATE pharmacy_stock SET quantity = quantity - %s WHERE id = %s", (qty, med_id))
+            
+    summary_lines.append(f"Total: ₹{total:.2f}")
+    summary = "\n".join(summary_lines)
+    
+    try:
+        send_medicine_purchase_email(user['email'], user['full_name'], summary)
+    except Exception as e:
+        print(f"Error sending email: {e}")
+        pass
+        
+    return JSONResponse({"status": "success"})

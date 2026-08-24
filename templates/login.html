@@ -93,18 +93,20 @@
 {% block content %}
 <div class="login-container">
     <div class="brand-header">
-        <svg class="brand-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path>
-            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path>
-        </svg>
-        <h1 style="margin:0;">Ease Health</h1>
-        <p style="margin-top: 8px; color: var(--charcoal); font-weight: 300;">Patient Care Management Portal for Healthcare Services</p>
+        <a href="/" style="text-decoration: none; color: inherit; display: inline-block;">
+            <svg class="brand-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path>
+                <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path>
+            </svg>
+            <h1 style="margin:0;">Ease Health</h1>
+            <p style="margin-top: 8px; color: var(--charcoal); font-weight: 300;">Patient Care Management System for Healthcare Services</p>
+        </a>
     </div>
 
     <div class="tab-nav-wrapper">
         {{ tabs.tab_nav([
-            {'id': 'login', 'label': 'Sign In'},
-            {'id': 'register', 'label': 'Register (Patient)'}
+            {'id': 'login', 'label': 'Member Login'},
+            {'id': 'register', 'label': 'Become a Member'}
         ], active=(1 if reg_error else 0)) }}
     </div>
 
@@ -123,6 +125,14 @@
                 <form method="POST" action="/login">
                     {{ forms.input('email', label='Email Address', type='email', required=True) }}
                     {{ forms.input('password', label='Password', type='password', required=True, kwargs='onkeypress="if(event.key === \'Enter\') this.form.submit();"') }}
+                    
+                    {% if require_captcha %}
+                    <div style="background:var(--cream-paper); border:1px solid var(--border-mist); padding:16px; border-radius:8px; margin: 16px 0; display:flex; align-items:center; gap:12px;">
+                        <input type="checkbox" name="ease_captcha" id="ease_captcha" required style="width:20px; height:20px; cursor:pointer;">
+                        <label for="ease_captcha" style="font-size:14px; color:var(--charcoal); cursor:pointer;">I'm not a robot (reCAPTCHA)</label>
+                    </div>
+                    {% endif %}
+                    
                     {{ forms.button('Sign In', type='submit', style='primary', kwargs='style="margin-top: 24px;"') }}
                 </form>
                 
@@ -137,7 +147,7 @@
         {% call tabs.tab_panel('register', active=(true if reg_error else false)) %}
             {% call c.card(class='responsive-form-card') %}
                 <div style="margin-bottom: 32px; text-align: center;">
-                    <span class="eyebrow">New Patient Registration</span>
+                    <span class="eyebrow">New Member Registration</span>
                     <h2 style="margin: 0; font-size: 28px;">Create an account</h2>
                 </div>
 

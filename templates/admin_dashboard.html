@@ -9,7 +9,7 @@
 <h2>System Overview</h2>
 
 <div class="flex-row" style="gap:24px; margin-bottom: 24px;">
-    {{ stat.stat_card('Total Patients', stats.patients) }}
+    {{ stat.stat_card('Total Members', stats.patients) }}
     {{ stat.stat_card('Total Doctors', stats.doctors, delay='0.1s') }}
     {{ stat.stat_card('Total Appointments', stats.appointments, delay='0.2s') }}
 </div>
@@ -28,12 +28,74 @@
         {% endcall %}
     {% endcall %}
 
-    {% call c.card(title='Quick Actions', style='sage', delay='0.4s') %}
-        <div class="flex-row" style="gap:16px;">
-            {{ forms.button('Manage Doctors', type='button', style='primary', class='flex-1') }}
-            {{ forms.button('System Settings', type='button', style='primary', class='flex-1') }}
-            {{ forms.button('View Analytics', type='button', style='outline', class='flex-1') }}
+    {% call c.card(title='Registered Doctors', style='default', delay='0.32s') %}
+        {% if doctors %}
+            {% call table.data_table(headers=['ID', 'Name', 'Specialty', 'Experience', 'Availability'], rows=doctors) %}
+                {% for d in doctors %}
+                <tr>
+                    <td>#{{ d.id }}</td>
+                    <td style="font-weight: 600;">{{ d.full_name }}<br><span style="font-size:12px; font-weight:normal; color:#666;">{{ d.email }}</span></td>
+                    <td>{{ d.specialty }}</td>
+                    <td>{{ d.experience_years }} years</td>
+                    <td>
+                        {% if d.availability == 'available' %}
+                            <span style="color: green; font-size: 12px; font-weight: bold;">● Available</span>
+                        {% else %}
+                            <span style="color: gray; font-size: 12px; font-weight: bold;">● Unavailable</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            {% endcall %}
+        {% else %}
+            <p style="font-size: 14px; color: var(--charcoal); opacity: 0.8;">No doctors registered yet.</p>
+        {% endif %}
+    {% endcall %}
+
+    {% call c.card(title='Pending Pharmacy Orders', style='default', delay='0.35s') %}
+        <p style="font-size: 14px; color: var(--charcoal); opacity: 0.8; margin-bottom: 16px;">No real pending orders. Dummy data shown as placeholder.</p>
+        <div style="overflow-x: auto;">
+            <table style="width:100%; border-collapse: collapse; text-align:left;">
+                <tr style="border-bottom:1px solid var(--border-mist);">
+                    <th style="padding:12px 8px; color:var(--charcoal); font-weight:600;">Order ID</th>
+                    <th style="padding:12px 8px; color:var(--charcoal); font-weight:600;">Patient Email</th>
+                    <th style="padding:12px 8px; color:var(--charcoal); font-weight:600;">Total</th>
+                    <th style="padding:12px 8px; color:var(--charcoal); font-weight:600;">Action</th>
+                </tr>
+                <!-- Dummy Order -->
+                <tr style="border-bottom:1px solid #eee;" id="dummy-order-row">
+                    <td style="padding:12px 8px; font-weight:bold;">#ORD-9912</td>
+                    <td style="padding:12px 8px;">patient@example.com</td>
+                    <td style="padding:12px 8px;">₹55.00</td>
+                    <td style="padding:12px 8px;">
+                        <form method="POST" action="/admin/mark_order_collected" style="margin:0;">
+                            <input type="hidden" name="email" value="patient@example.com">
+                            <input type="hidden" name="name" value="Jane Doe">
+                            <button type="submit" class="btn-primary" style="padding: 6px 12px; font-size: 12px;">Mark Collected</button>
+                        </form>
+                    </td>
+                </tr>
+            </table>
         </div>
+    {% endcall %}
+
+    {% call c.card(title='Manage Doctors', style='sage', delay='0.4s') %}
+        <form method="POST" action="/admin/add_doctor" style="display: flex; flex-direction: column; gap: 16px;">
+            <div class="form-grid">
+                {{ forms.input('full_name', label='Doctor Name', required=True) }}
+                {{ forms.input('email', label='Doctor Email', type='email', required=True) }}
+                <div class="form-group">
+                    <label>Specialty</label>
+                    <select name="specialty_id" required style="width: 100%; padding: 12px; border: 1px solid var(--border-mist); border-radius: 14px;">
+                        {% for s in specialties %}
+                        <option value="{{ s.id }}">{{ s.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {{ forms.input('experience_years', label='Experience (Years)', type='number', required=True) }}
+            </div>
+            {{ forms.button('Add Doctor & Send Invitation', type='submit', style='primary', kwargs='style="align-self: flex-start;"') }}
+        </form>
     {% endcall %}
 </div>
 {% endblock %}

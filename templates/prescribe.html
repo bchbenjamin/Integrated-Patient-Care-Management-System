@@ -82,7 +82,7 @@
     {% call c.card(style='sage') %}
         <form method="POST" action="/prescribe" id="prescribeForm">
             <div class="form-group">
-                <label>Patient</label>
+                <label>Member</label>
                 <select name="patient_id" required>
                     <option value="">Select a patient...</option>
                     {% for p in patients %}

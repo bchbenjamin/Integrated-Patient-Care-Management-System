@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% import 'components/forms.html' as forms %}
+{% import 'components/card.html' as c %}
+
+{% block extra_head %}
+<style>
+.settings-container {
+    max-width: 600px;
+    margin: 60px auto;
+    width: 100%;
+}
+.qr-code svg {
+    width: 200px;
+    height: 200px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="settings-container">
+    {% call c.card(title='Security Settings: 2-Step Verification') %}
+        
+        {% if request.query_params.get('success') %}
+        <div class="alert alert-success" style="margin-bottom: 24px; background: var(--sage-mist); color: var(--forest-ink); padding: 12px; border-radius: 8px;">2-Step Verification has been successfully enabled.</div>
+        {% endif %}
+        
+        {% if request.query_params.get('error') %}
+        <div class="alert alert-error" style="margin-bottom: 24px; background: #ffebee; color: #c62828; padding: 12px; border-radius: 8px;">Invalid verification code. Please try again.</div>
+        {% endif %}
+
+        {% if enabled %}
+            <div style="text-align: center; padding: 40px 0;">
+                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="var(--forest-ink)" stroke-width="2" style="margin-bottom: 16px;">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+                <h3 style="margin-bottom: 8px;">2-Step Verification is ON</h3>
+                <p style="color: var(--charcoal); margin-bottom: 32px;">Your account is protected with an additional layer of security.</p>
+                
+                <form method="POST" action="/settings/totp/disable">
+                    {{ forms.button('Turn Off 2-Step Verification', type='submit', style='outline', kwargs='style="color: #c62828; border-color: #c62828;"') }}
+                </form>
+            </div>
+        {% else %}
+            <p style="color: var(--charcoal); margin-bottom: 24px; line-height: 1.6;">Add an extra layer of security to your account by enabling 2-Step Verification using an authenticator app (like Google Authenticator or Authy).</p>
+            
+            <div style="background: var(--cream-paper); border: 1px solid var(--border-mist); border-radius: 12px; padding: 24px; margin-bottom: 32px; text-align: center;">
+                <h4 style="margin-top: 0; margin-bottom: 16px;">1. Scan the QR Code</h4>
+                <div class="qr-code" style="display: flex; justify-content: center; margin-bottom: 16px; background: white; padding: 16px; border-radius: 8px; width: max-content; margin: 0 auto 16px;">
+                    {{ svg_data | safe }}
+                </div>
+                <p style="font-size: 14px; color: #555; word-break: break-all;">Or enter this code manually: <strong>{{ secret }}</strong></p>
+            </div>
+            
+            <form method="POST" action="/settings/totp/enable">
+                <div style="margin-bottom: 24px;">
+                    <h4 style="margin-top: 0; margin-bottom: 16px;">2. Enter the Verification Code</h4>
+                    {{ forms.input('code', label='6-digit code', required=True, kwargs='pattern="[0-9]{6}" autocomplete="off"') }}
+                </div>
+                
+                {{ forms.button('Verify and Enable', type='submit', style='primary', class='w-100') }}
+            </form>
+        {% endif %}
+    {% endcall %}
+</div>
+{% endblock %}

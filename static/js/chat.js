@@ -160,6 +160,24 @@ const EaseChat = (function() {
                     <button type="submit" class="btn-primary" style="margin-top:8px;">Confirm & Prescribe</button>
                 </form>
             </div>`;
+        } else if (payload.action === 'update_health_condition') {
+            return `
+            <div style="background:var(--cream-paper); border:1px solid var(--border-mist); border-radius:14px; padding:16px; margin-top:12px;">
+                <h4 style="margin:0 0 12px 0; font-family:'Cormorant Garamond',serif; font-weight:300; color:var(--forest-ink);">Update Health Condition</h4>
+                <form method="POST" action="/update_health_condition" style="display:flex; flex-direction:column; gap:8px;">
+                    <div><strong>New Condition:</strong> <input type="text" name="condition" value="${payload.new_condition}" required style="padding:4px; width:100%; box-sizing:border-box;"></div>
+                    <button type="submit" class="btn-primary" style="margin-top:8px;">Confirm & Update</button>
+                </form>
+            </div>`;
+        } else if (payload.action === 'update_preferences') {
+            return `
+            <div style="background:var(--cream-paper); border:1px solid var(--border-mist); border-radius:14px; padding:16px; margin-top:12px;">
+                <h4 style="margin:0 0 12px 0; font-family:'Cormorant Garamond',serif; font-weight:300; color:var(--forest-ink);">Update Preferences</h4>
+                <form method="POST" action="/update_preferences" style="display:flex; flex-direction:column; gap:8px;">
+                    <div><strong>New Preferences:</strong> <input type="text" name="preferences" value="${payload.new_preferences}" required style="padding:4px; width:100%; box-sizing:border-box;"></div>
+                    <button type="submit" class="btn-primary" style="margin-top:8px;">Confirm & Update</button>
+                </form>
+            </div>`;
         }
         return '';
     }
@@ -247,6 +265,198 @@ const EaseChat = (function() {
     }
 
     window.sendMessage = sendMessage;
+
+    window.openChatUI = function() {
+        const toggle = document.getElementById('voice-toggle');
+        const voiceEnabled = toggle && toggle.checked;
+        
+        function openTextChat() {
+            document.getElementById('chat-fullscreen').classList.remove('active');
+            document.getElementById('chat-panel').classList.add('active');
+            document.getElementById('chat-fab').style.display = 'none';
+            // Restore persistent state if minimized
+            if (sessionStorage.getItem('ease_chat_state') === 'minimized') {
+                document.getElementById('chat-panel').classList.add('minimized');
+            } else {
+                sessionStorage.setItem('ease_chat_state', 'open');
+            }
+        }
+        
+        function openVoiceChat() {
+            document.getElementById('chat-panel').classList.remove('active');
+            document.getElementById('chat-fullscreen').classList.add('active');
+            document.getElementById('chat-fab').style.display = 'none';
+            
+            const fsText = document.getElementById('fs-text');
+            const defaultText = fsText.innerText.trim() || "Hello! I'm Ease, your health companion. How can I help?";
+            const fsMascot = document.getElementById('fs-mascot');
+            if(fsMascot) fsMascot.classList.add('mascot-talking');
+            
+            EaseVoice.speak(defaultText, {
+                onProgress: (spoken) => {
+                    fsText.innerHTML = renderMarkdown(spoken);
+                },
+                onEnd: () => {
+                    fsText.innerHTML = renderMarkdown(defaultText);
+                    if(fsMascot) fsMascot.classList.remove('mascot-talking');
+                }
+            });
+        }
+        
+        if (voiceEnabled && window.speechSynthesis && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            // Explicitly request microphone
+            navigator.mediaDevices.getUserMedia({ audio: true })
+                .then(function(stream) {
+                    // Success, open voice chat
+                    // Close stream immediately since SpeechRecognition handles its own stream
+                    stream.getTracks().forEach(track => track.stop());
+                    openVoiceChat();
+                })
+                .catch(function(err) {
+                    console.warn("Microphone permission denied explicitly.", err);
+                    if (toggle) toggle.checked = false; // Disable toggle
+                    openTextChat();
+                });
+        } else {
+            openTextChat();
+        }
+    };
+    
+    window.switchToTextChat = function() {
+        EaseVoice.stopSpeaking();
+        EaseVoice.stopDirectRecognition();
+        document.getElementById('chat-fullscreen').classList.remove('active');
+        const toggle = document.getElementById('voice-toggle');
+        if (toggle) toggle.checked = false;
+        
+        document.getElementById('chat-panel').classList.add('active');
+        if (sessionStorage.getItem('ease_chat_state') === 'minimized') {
+            document.getElementById('chat-panel').classList.add('minimized');
+        } else {
+            sessionStorage.setItem('ease_chat_state', 'open');
+        }
+    };
+    
+    window.toggleChatMinimize = function() {
+        const panel = document.getElementById('chat-panel');
+        if (panel.classList.contains('minimized')) {
+            panel.classList.remove('minimized');
+            sessionStorage.setItem('ease_chat_state', 'open');
+        } else {
+            panel.classList.add('minimized');
+            sessionStorage.setItem('ease_chat_state', 'minimized');
+        }
+    };
+    
+    // Auto-restore chat panel on page load if it was open or minimized
+    document.addEventListener('DOMContentLoaded', () => {
+        const state = sessionStorage.getItem('ease_chat_state');
+        const fab = document.getElementById('chat-fab');
+        if (state === 'open' || state === 'minimized') {
+            // Don't auto open voice chat, only text chat since it's persistent
+            document.getElementById('chat-panel').classList.add('active');
+            if (fab) fab.style.display = 'none';
+            if (state === 'minimized') {
+                document.getElementById('chat-panel').classList.add('minimized');
+            }
+        } else {
+            if (fab) fab.style.display = 'flex';
+        }
+    });
+
+    window.closeFullscreenVoice = function() {
+        document.getElementById('chat-fullscreen').classList.remove('active');
+        document.getElementById('chat-fab').style.display = 'flex';
+        EaseVoice.stopSpeaking();
+        EaseVoice.stopDirectRecognition();
+    };
+
+    let finalFullscreenText = '';
+    window.toggleFsVoiceInput = function() {
+        if(EaseVoice.isRecording()) {
+            EaseVoice.stopDirectRecognition();
+            const btn = document.getElementById('fs-voice-btn');
+            if (btn) {
+                btn.style.animation = 'none';
+                btn.style.backgroundColor = 'var(--keylime-wash)';
+            }
+        } else {
+            document.getElementById('fs-text').innerHTML = '<em>Listening...</em>';
+            finalFullscreenText = '';
+            
+            const btn = document.getElementById('fs-voice-btn');
+            if (btn) {
+                btn.style.animation = 'pulse 1.5s infinite';
+                btn.style.backgroundColor = 'var(--sage-mist)';
+            }
+            
+            EaseVoice.startDirectRecognition((text, isEnd) => {
+                if (text) {
+                    finalFullscreenText = text;
+                    document.getElementById('fs-text').innerHTML = renderMarkdown(text);
+                }
+                if (isEnd) {
+                    const btn = document.getElementById('fs-voice-btn');
+                    if (btn) {
+                        btn.style.animation = 'none';
+                        btn.style.backgroundColor = 'var(--keylime-wash)';
+                    }
+                    if (finalFullscreenText.trim()) {
+                        sendFullscreenMessage(finalFullscreenText.trim());
+                    } else {
+                        document.getElementById('fs-text').innerHTML = '<em>Didn\'t catch that. Tap the mic to try again.</em>';
+                    }
+                }
+            });
+        }
+    };
+    
+    function sendFullscreenMessage(text) {
+        document.getElementById('fs-text').innerHTML = renderMarkdown(text);
+        const actionContainer = document.getElementById('fs-action-container');
+        
+        // Auto-submit logic for voice forms
+        const existingForm = actionContainer.querySelector('form');
+        const lowerText = text.toLowerCase();
+        if (existingForm && (lowerText.includes('accept') || lowerText.includes('confirm') || lowerText.includes('yes') || lowerText.includes('book it') || lowerText.includes('prescribe it'))) {
+            document.getElementById('fs-text').innerHTML = '<em>Processing...</em>';
+            existingForm.submit();
+            return;
+        }
+
+        const fsMascot = document.getElementById('fs-mascot');
+        const endpoint = window.__chatEndpoint || config.endpoint;
+        
+        // Show loading state
+        const loadingDots = '<div class="typing-dots" style="justify-content:center;"><span></span><span></span><span></span></div>';
+        actionContainer.innerHTML = loadingDots;
+        
+        fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query: text })
+        })
+        .then(res => res.json())
+        .then(data => {
+            const { cleanText, actionHtml } = parseActionRequired(data.reply);
+            if(fsMascot) fsMascot.classList.add('mascot-talking');
+            actionContainer.innerHTML = '';
+            EaseVoice.speak(cleanText, {
+                onProgress: (spoken) => {
+                    document.getElementById('fs-text').innerHTML = renderMarkdown(spoken);
+                },
+                onEnd: () => {
+                    document.getElementById('fs-text').innerHTML = renderMarkdown(cleanText);
+                    actionContainer.innerHTML = actionHtml;
+                    if(fsMascot) fsMascot.classList.remove('mascot-talking');
+                }
+            });
+        })
+        .catch(err => {
+            document.getElementById('fs-text').innerHTML = 'Error communicating with AI.';
+            actionContainer.innerHTML = '';
+        });
+    }
 
     return {
         init,

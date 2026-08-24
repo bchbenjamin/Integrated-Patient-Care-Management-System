@@ -47,6 +47,15 @@ class RoleBasedSessionMiddleware:
 app.add_middleware(RoleBasedSessionMiddleware)
 app.add_middleware(SessionMiddleware, secret_key="supersecretkey", max_age=None)
 
+@app.middleware("http")
+async def add_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    if not request.url.path.startswith("/static"):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 app.include_router(auth.router)
@@ -60,9 +69,11 @@ app.include_router(pharmacy.router)
 @app.get("/", response_class=HTMLResponse)
 async def root(request: Request):
     user = request.session.get("user")
-    if not user:
-        return RedirectResponse("/login")
-    return RedirectResponse(f"/{user['role']}_dashboard")
+    if user:
+        return RedirectResponse(f"/{user['role']}_dashboard")
+    from fastapi.templating import Jinja2Templates
+    templates = Jinja2Templates(directory="templates")
+    return templates.TemplateResponse(request=request, name="index.html", context={"request": request})
 
 if __name__ == "__main__":
     uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)

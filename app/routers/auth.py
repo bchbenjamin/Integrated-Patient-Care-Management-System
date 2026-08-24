@@ -20,49 +20,126 @@ from app.services.email_service import send_email
 
 @router.post("/login")
 async def login(request: Request, email: str = Form(...), password: str = Form(...)):
+    form_data = await request.form()
+    
+    # Check if recaptcha is required
+    failed_logins = request.session.get("failed_logins", 0)
+    if failed_logins >= 3:
+        recaptcha = form_data.get("ease_captcha")
+        if not recaptcha:
+            return templates.TemplateResponse(request=request, name="login.html", context={
+                "request": request, 
+                "error": "Please complete the reCAPTCHA.",
+                "require_captcha": True
+            })
+
     user = login_user(email, password)
     if user:
+        request.session["failed_logins"] = 0
         for k, v in user.items():
             if hasattr(v, "isoformat"):
                 user[k] = v.isoformat()
         
-        # 2FA Setup
-        code = str(random.randint(100000, 999999))
-        request.session["pending_2fa_user"] = user
-        request.session["2fa_code"] = code
-        
-        html_body = f"""
-        <h2>Your Ease Health Verification Code</h2>
-        <p>Your 2-step verification code is: <strong style="font-size:24px;">{code}</strong></p>
-        <p>If you did not request this, please secure your account.</p>
-        """
-        send_email(user["email"], "Ease Health 2-Step Verification", html_body)
-        
-        return RedirectResponse("/2fa", status_code=303)
-    return templates.TemplateResponse(request=request, name="login.html", context={"request": request, "error": "Invalid email or password"})
-
-@router.get("/2fa", response_class=HTMLResponse)
-async def two_fa_page(request: Request):
-    user = request.session.get("pending_2fa_user")
-    if not user:
-        return RedirectResponse("/login")
-    return templates.TemplateResponse(request=request, name="2fa.html", context={"request": request, "email": user["email"]})
-
-@router.post("/2fa/verify")
-async def verify_2fa(request: Request, code: str = Form(...)):
-    expected_code = request.session.get("2fa_code")
-    user = request.session.get("pending_2fa_user")
-    
-    if not user or not expected_code:
-        return RedirectResponse("/login")
-        
-    if code.strip() == expected_code:
-        request.session.pop("pending_2fa_user", None)
-        request.session.pop("2fa_code", None)
+        # Check if TOTP is enabled
+        from app.core.db import fetch_one
+        db_user = fetch_one("SELECT totp_enabled FROM users WHERE id = %s", (user["id"],))
+        if db_user and db_user.get("totp_enabled"):
+            request.session["pending_totp_user"] = user
+            return RedirectResponse("/totp", status_code=303)
+            
         request.session["user"] = user
         return RedirectResponse("/", status_code=303)
         
-    return templates.TemplateResponse(request=request, name="2fa.html", context={"request": request, "email": user["email"], "error": "Invalid code."})
+    request.session["failed_logins"] = failed_logins + 1
+    return templates.TemplateResponse(request=request, name="login.html", context={
+        "request": request, 
+        "error": "Invalid email or password",
+        "require_captcha": (request.session["failed_logins"] >= 3)
+    })
+
+import pyotp
+import qrcode
+import qrcode.image.svg
+import io
+from app.core.db import execute_query
+
+@router.get("/totp", response_class=HTMLResponse)
+async def totp_page(request: Request):
+    user = request.session.get("pending_totp_user")
+    if not user:
+        return RedirectResponse("/login")
+    return templates.TemplateResponse(request=request, name="totp.html", context={"request": request, "email": user["email"]})
+
+@router.post("/totp/verify")
+async def verify_totp(request: Request, code: str = Form(...)):
+    user = request.session.get("pending_totp_user")
+    if not user:
+        return RedirectResponse("/login")
+        
+    from app.core.db import fetch_one
+    db_user = fetch_one("SELECT totp_secret FROM users WHERE id = %s", (user["id"],))
+    if not db_user or not db_user.get("totp_secret"):
+        return RedirectResponse("/login")
+        
+    totp = pyotp.TOTP(db_user["totp_secret"])
+    if totp.verify(code):
+        request.session.pop("pending_totp_user", None)
+        request.session["user"] = user
+        return RedirectResponse("/", status_code=303)
+        
+    return templates.TemplateResponse(request=request, name="totp.html", context={"request": request, "email": user["email"], "error": "Invalid authenticator code."})
+
+@router.get("/settings/totp", response_class=HTMLResponse)
+async def settings_totp(request: Request):
+    user = request.session.get("user")
+    if not user:
+        return RedirectResponse("/login")
+        
+    from app.core.db import fetch_one
+    db_user = fetch_one("SELECT totp_secret, totp_enabled FROM users WHERE id = %s", (user["id"],))
+    
+    secret = db_user.get("totp_secret") if db_user else None
+    if not secret:
+        secret = pyotp.random_base32()
+        execute_query("UPDATE users SET totp_secret = %s WHERE id = %s", (secret, user["id"]))
+        
+    totp_uri = pyotp.totp.TOTP(secret).provisioning_uri(name=user["email"], issuer_name="Ease Health")
+    
+    img = qrcode.make(totp_uri, image_factory=qrcode.image.svg.SvgImage)
+    stream = io.BytesIO()
+    img.save(stream)
+    svg_data = stream.getvalue().decode('utf-8')
+    
+    return templates.TemplateResponse(request=request, name="settings_totp.html", context={
+        "request": request,
+        "svg_data": svg_data,
+        "secret": secret,
+        "enabled": db_user.get("totp_enabled") if db_user else False
+    })
+
+@router.post("/settings/totp/enable")
+async def enable_totp(request: Request, code: str = Form(...)):
+    user = request.session.get("user")
+    if not user:
+        return RedirectResponse("/login")
+        
+    from app.core.db import fetch_one
+    db_user = fetch_one("SELECT totp_secret FROM users WHERE id = %s", (user["id"],))
+    totp = pyotp.TOTP(db_user["totp_secret"])
+    
+    if totp.verify(code):
+        execute_query("UPDATE users SET totp_enabled = TRUE WHERE id = %s", (user["id"],))
+        return RedirectResponse("/settings/totp?success=1", status_code=303)
+        
+    return RedirectResponse("/settings/totp?error=1", status_code=303)
+
+@router.post("/settings/totp/disable")
+async def disable_totp(request: Request):
+    user = request.session.get("user")
+    if not user:
+        return RedirectResponse("/login")
+    execute_query("UPDATE users SET totp_enabled = FALSE WHERE id = %s", (user["id"],))
+    return RedirectResponse("/settings/totp", status_code=303)
 
 @router.post("/register")
 async def register(
@@ -137,4 +214,4 @@ async def google_patient_login(request: Request):
 @router.get("/logout")
 async def logout(request: Request):
     request.session.clear()
-    return RedirectResponse("/login")
+    return RedirectResponse("/")

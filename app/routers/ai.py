@@ -53,22 +53,26 @@ class PatientAITools:
     @staticmethod
     @tool
     def update_health_condition(patient_id: int, new_condition: str) -> str:
-        """Update the patient's recorded health condition or symptoms."""
-        try:
-            execute_query("UPDATE patients SET health_condition = %s WHERE id = %s", (new_condition, patient_id))
-            return "Health condition updated successfully."
-        except Exception as e:
-            return f"Failed to update health condition: {str(e)}"
+        """Draft an update to the patient's recorded health condition or symptoms."""
+        import json
+        payload = {
+            "action": "update_health_condition",
+            "patient_id": patient_id,
+            "new_condition": new_condition
+        }
+        return f"**ACTION_REQUIRED**\n```json\n{json.dumps(payload)}\n```"
 
     @staticmethod
     @tool
     def update_preferences(patient_id: int, new_preferences: str) -> str:
-        """Update the patient's recorded preferences (e.g., preferred doctor, time, language)."""
-        try:
-            execute_query("UPDATE patients SET preferences = %s WHERE id = %s", (new_preferences, patient_id))
-            return "Preferences updated successfully."
-        except Exception as e:
-            return f"Failed to update preferences: {str(e)}"
+        """Draft an update to the patient's recorded preferences (e.g., preferred doctor, time, language)."""
+        import json
+        payload = {
+            "action": "update_preferences",
+            "patient_id": patient_id,
+            "new_preferences": new_preferences
+        }
+        return f"**ACTION_REQUIRED**\n```json\n{json.dumps(payload)}\n```"
 
 patient_tools = [
     PatientAITools.get_specialties, 
@@ -90,6 +94,18 @@ llm_patient_with_tools = llm.bind_tools(patient_tools)
 
 class ChatRequest(BaseModel):
     query: str
+
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+
+templates = Jinja2Templates(directory="templates")
+
+@router.get("/chat_view", response_class=HTMLResponse)
+async def chat_view_page(request: Request):
+    user = request.session.get("user")
+    if not user:
+        return RedirectResponse("/login")
+    return templates.TemplateResponse(request=request, name="chat_page.html", context={"request": request, "user": user})
 
 @router.post("/chat")
 async def chat_endpoint(request: Request, payload: ChatRequest):
@@ -128,36 +144,44 @@ CRITICAL RULES:
     messages = [sys_msg, HumanMessage(content=payload.query)]
     
     # Simple Agent Loop (Max 5 steps to prevent infinite tool loops)
-    for _ in range(5):
-        ai_msg = llm_patient_with_tools.invoke(messages)
-        messages.append(ai_msg)
-        
-        if not ai_msg.tool_calls:
-            reload = "**RELOAD**" in ai_msg.content
-            reply = ai_msg.content.replace("**RELOAD**", "").strip()
-            return {"reply": reply, "reload": reload}
+    try:
+        for _ in range(5):
+            ai_msg = llm_patient_with_tools.invoke(messages)
+            messages.append(ai_msg)
             
-        # Execute tools
-        for tool_call in ai_msg.tool_calls:
-            tool_name = tool_call["name"]
-            tool_args = tool_call["args"]
-            
-            tool_res = ""
-            if tool_name == "get_specialties":
-                tool_res = PatientAITools.get_specialties.invoke(tool_args)
-            elif tool_name == "get_doctors_by_specialty":
-                tool_res = PatientAITools.get_doctors_by_specialty.invoke(tool_args)
-            elif tool_name == "draft_appointment":
-                # Security: Force the patient_id to be the logged-in patient
-                tool_args["patient_id"] = patient['id']
-                tool_res = PatientAITools.draft_appointment.invoke(tool_args)
-            elif tool_name == "update_health_condition":
-                tool_args["patient_id"] = patient['id']
-                tool_res = PatientAITools.update_health_condition.invoke(tool_args)
+            if not ai_msg.tool_calls:
+                reload = "**RELOAD**" in ai_msg.content
+                reply = ai_msg.content.replace("**RELOAD**", "").strip()
+                return {"reply": reply, "reload": reload}
                 
-            messages.append(ToolMessage(content=tool_res, tool_call_id=tool_call["id"]))
+            # Execute tools
+            for tool_call in ai_msg.tool_calls:
+                tool_name = tool_call["name"]
+                tool_args = tool_call["args"]
+            
+                tool_res = ""
+                if tool_name == "get_specialties":
+                    tool_res = PatientAITools.get_specialties.invoke(tool_args)
+                elif tool_name == "get_doctors_by_specialty":
+                    tool_res = PatientAITools.get_doctors_by_specialty.invoke(tool_args)
+                elif tool_name == "draft_appointment":
+                    # Security: Force the patient_id to be the logged-in patient
+                    tool_args["patient_id"] = patient['id']
+                    tool_res = PatientAITools.draft_appointment.invoke(tool_args)
+                elif tool_name == "update_health_condition":
+                    tool_args["patient_id"] = patient['id']
+                    tool_res = PatientAITools.update_health_condition.invoke(tool_args)
+                elif tool_name == "update_preferences":
+                    tool_args["patient_id"] = patient['id']
+                    tool_res = PatientAITools.update_preferences.invoke(tool_args)
+                    
+                messages.append(ToolMessage(content=tool_res, tool_call_id=tool_call["id"]))
 
-    return {"reply": "I'm sorry, I encountered an error while processing your request. Please try again later."}
+        return {"reply": "I'm sorry, I encountered an error while processing your request. Please try again later."}
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return {"reply": f"Internal Error: {str(e)}"}
 
 class DoctorAITools:
     @staticmethod
@@ -228,27 +252,32 @@ CRITICAL RULES:
 
     messages = [sys_msg, HumanMessage(content=payload.query)]
     
-    for _ in range(5):
-        ai_msg = llm_doctor_with_tools.invoke(messages)
-        messages.append(ai_msg)
-        
-        if not ai_msg.tool_calls:
-            reload = "**RELOAD**" in ai_msg.content
-            reply = ai_msg.content.replace("**RELOAD**", "").strip()
-            return {"reply": reply, "reload": reload}
+    try:
+        for _ in range(5):
+            ai_msg = llm_doctor_with_tools.invoke(messages)
+            messages.append(ai_msg)
             
-        for tool_call in ai_msg.tool_calls:
-            tool_name = tool_call["name"]
-            tool_args = tool_call["args"]
-            
-            tool_res = ""
-            if tool_name == "draft_prescription_ai":
-                tool_args["doctor_id"] = doctor['id']
-                tool_res = DoctorAITools.draft_prescription_ai.invoke(tool_args)
+            if not ai_msg.tool_calls:
+                reload = "**RELOAD**" in ai_msg.content
+                reply = ai_msg.content.replace("**RELOAD**", "").strip()
+                return {"reply": reply, "reload": reload}
                 
-            messages.append(ToolMessage(content=tool_res, tool_call_id=tool_call["id"]))
+            for tool_call in ai_msg.tool_calls:
+                tool_name = tool_call["name"]
+                tool_args = tool_call["args"]
+                
+                tool_res = ""
+                if tool_name == "draft_prescription_ai":
+                    tool_args["doctor_id"] = doctor['id']
+                    tool_res = DoctorAITools.draft_prescription_ai.invoke(tool_args)
+                    
+                messages.append(ToolMessage(content=tool_res, tool_call_id=tool_call["id"]))
 
-    return {"reply": "Error processing request.", "reload": False}
+        return {"reply": "Error processing request.", "reload": False}
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return {"reply": f"Internal Error: {str(e)}"}
 
 @router.post("/ocr")
 async def ocr_endpoint(request: Request, file: UploadFile = File(...)):

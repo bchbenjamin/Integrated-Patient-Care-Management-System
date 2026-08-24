@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Ease Health — Patient Care Management System for Healthcare Services">
+    <meta name="description" content="Ease Health — Care Management System for Healthcare Services">
     <meta name="theme-color" content="#0f3e17">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -26,9 +26,14 @@
         </footer>
     </main>
 
-    <script src="/static/js/voice.js"></script>
-    <script src="/static/js/ocr.js"></script>
-    <script src="/static/js/chat.js"></script>
+    <!-- Dynamic JS Cursor -->
+    <div class="cursor-dot" id="cursor-dot"></div>
+    <div class="cursor-ring" id="cursor-ring"></div>
+
+
+    <script src="/static/js/voice.js?v=2"></script>
+    <script src="/static/js/ocr.js?v=2"></script>
+    <script src="/static/js/chat.js?v=2"></script>
     {% block scripts %}{% endblock %}
 
     {% if request.session.get("user") %}
@@ -65,5 +70,119 @@
         }
     </script>
     {% endif %}
+
+    <script>
+        // Currency Localization based on Timezone
+        document.addEventListener('DOMContentLoaded', () => {
+            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+            let currency = 'USD';
+            let rate = 1.0;
+            
+            if (tz.includes('Kolkata') || tz.includes('Colombo')) { currency = 'INR'; rate = 83.0; }
+            else if (tz.includes('London')) { currency = 'GBP'; rate = 0.79; }
+            else if (tz.includes('Europe')) { currency = 'EUR'; rate = 0.92; }
+            else if (tz.includes('Sydney') || tz.includes('Melbourne')) { currency = 'AUD'; rate = 1.52; }
+            else if (tz.includes('Toronto') || tz.includes('Vancouver')) { currency = 'CAD'; rate = 1.35; }
+            else if (tz.includes('Tokyo')) { currency = 'JPY'; rate = 150.0; }
+            else if (tz.includes('Shanghai')) { currency = 'CNY'; rate = 7.2; }
+
+            const formatter = new Intl.NumberFormat(navigator.language || 'en-US', {
+                style: 'currency',
+                currency: currency,
+                minimumFractionDigits: 2
+            });
+
+            document.querySelectorAll('.localized-currency').forEach(el => {
+                const amountUSD = parseFloat(el.getAttribute('data-amount'));
+                if (!isNaN(amountUSD)) {
+                    el.textContent = formatter.format(amountUSD * rate);
+                }
+            });
+
+            // Global Intersection Observer for scroll animations
+            const observerOptions = {
+                root: null,
+                rootMargin: '0px',
+                threshold: 0.1
+            };
+            const observer = new IntersectionObserver((entries, observer) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, observerOptions);
+
+            document.querySelectorAll('.eh-reveal, .card-animate').forEach(el => {
+                observer.observe(el);
+            });
+            
+            // Dynamic Custom Cursor Logic
+            if (window.matchMedia("(pointer: fine)").matches) {
+                const cursorDot = document.getElementById('cursor-dot');
+                const cursorRing = document.getElementById('cursor-ring');
+                
+                let mouseX = window.innerWidth / 2;
+                let mouseY = window.innerHeight / 2;
+                let ringX = window.innerWidth / 2;
+                let ringY = window.innerHeight / 2;
+                
+                const parallaxElements = document.querySelectorAll('.parallax');
+                
+                window.addEventListener('mousemove', (e) => {
+                    mouseX = e.clientX;
+                    mouseY = e.clientY;
+                    cursorDot.style.transform = `translate(${mouseX}px, ${mouseY}px)`;
+                    
+                    // Global Parallax
+                    const cx = window.innerWidth / 2;
+                    const cy = window.innerHeight / 2;
+                    const x = (mouseX - cx) / cx * 15; // max 15px
+                    const y = (mouseY - cy) / cy * 15;
+                    
+                    parallaxElements.forEach(el => {
+                        const speed = parseFloat(el.getAttribute('data-speed')) || 1;
+                        el.style.transform = `translate(${x * speed}px, ${y * speed}px)`;
+                    });
+                });
+                
+                const render = () => {
+                    ringX += (mouseX - ringX) * 0.15;
+                    ringY += (mouseY - ringY) * 0.15;
+                    cursorRing.style.transform = `translate(${ringX}px, ${ringY}px)`;
+                    requestAnimationFrame(render);
+                };
+                requestAnimationFrame(render);
+                
+                // Hover effect
+                const clickables = document.querySelectorAll('a, button, input, textarea, select, label, .pointer, [role="button"], .btn-primary, .btn-secondary, .btn-outline, .dropdown-toggle, .dropdown-item, .tab-btn');
+                clickables.forEach(el => {
+                    el.addEventListener('mouseenter', () => {
+                        cursorRing.classList.add('hovering');
+                        cursorDot.classList.add('hovering');
+                        
+                        if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+                            if (el.type === 'search' || el.id.toLowerCase().includes('search')) {
+                                cursorRing.classList.add('action-search');
+                                cursorRing.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>';
+                            } else {
+                                cursorRing.classList.add('action-text');
+                                cursorRing.innerHTML = '<span style="font-size:10px; font-weight:600; letter-spacing:0.5px;">TYPE</span>';
+                            }
+                        } else {
+                            cursorRing.classList.add('action-click');
+                            cursorRing.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
+                        }
+                    });
+                    el.addEventListener('mouseleave', () => {
+                        cursorRing.className = 'cursor-ring';
+                        cursorDot.className = 'cursor-dot';
+                        cursorRing.innerHTML = '';
+                    });
+                });
+            }
+        });
+    </script>
 </body>
 </html>

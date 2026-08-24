@@ -62,6 +62,15 @@
   box-sizing: border-box;
 }
 
+input:-webkit-autofill,
+input:-webkit-autofill:hover, 
+input:-webkit-autofill:focus, 
+input:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 30px var(--white) inset !important;
+    -webkit-text-fill-color: var(--charcoal) !important;
+    transition: background-color 5000s ease-in-out 0s;
+}
+
 body {
   margin: 0;
   padding: 0;
@@ -74,15 +83,78 @@ body {
 }
 
 /* ==========================================================================
-   3. Custom Cursor (Desktop Only)
+   3. Custom Cursor (Dynamic JS Cursor Base)
    ========================================================================== */
 @media (pointer: fine) {
-  body {
-    cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="4" fill="%230f3e17"/><path d="M10,2 Q12,6 14,10 Q12,14 10,18 Q8,14 6,10 Q8,6 10,2 Z" fill="%230f3e17" opacity="0.6"/></svg>') 10 10, auto;
+  body, a, button, input, select, textarea, .pointer, [role="button"], .btn-primary, .btn-secondary, .btn-outline {
+    cursor: none !important;
   }
-  a, button, input, select, textarea, .pointer, [role="button"] {
-    cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="%230f3e17" opacity="0.4"/><circle cx="12" cy="12" r="3" fill="%230f3e17"/></svg>') 12 12, pointer !important;
-  }
+}
+
+.cursor-dot,
+.cursor-ring {
+  position: fixed;
+  top: 0; left: 0;
+  pointer-events: none;
+  z-index: 9999;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.cursor-dot {
+  width: 8px;
+  height: 8px;
+  background-color: var(--forest-ink);
+  margin-top: -4px;
+  margin-left: -4px;
+  transition: width 0.2s, height 0.2s, background-color 0.2s;
+}
+
+.cursor-ring {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--forest-ink);
+  margin-top: -16px;
+  margin-left: -16px;
+  transition: width 0.2s, height 0.2s, background-color 0.2s, border-color 0.2s, margin 0.2s, transform 0.05s linear;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--forest-ink);
+  font-family: var(--font-suisse-intl, sans-serif);
+}
+
+.cursor-ring.hovering {
+  width: 64px;
+  height: 64px;
+  margin-top: -32px;
+  margin-left: -32px;
+  background-color: var(--sage-mist);
+  border-color: transparent;
+  color: var(--forest-ink);
+  box-shadow: 0 10px 25px rgba(15, 62, 23, 0.15);
+  backdrop-filter: blur(2px);
+}
+.cursor-dot.hovering {
+  width: 0;
+  height: 0;
+  margin-top: 0;
+  margin-left: 0;
+  opacity: 0;
+}
+
+.cursor-ring.action-search svg,
+.cursor-ring.action-click svg {
+  animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+@keyframes popIn {
+  0% { transform: scale(0.5); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@media (max-width: 768px) {
+  .cursor-dot, .cursor-ring { display: none !important; }
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -388,14 +460,33 @@ body.no-sidebar .main-content {
 }
 
 @keyframes fadeSlideUp {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
+  0% { opacity: 0; transform: translateY(20px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
 
 .card-animate {
-  animation: fadeSlideUp 0.5s ease-out forwards;
   opacity: 0;
 }
+.card-animate.is-visible {
+  animation: fadeSlideUp 0.5s ease-out forwards;
+}
+
+/* Global Ease Health Animations */
+.eh-reveal {
+  opacity: 0;
+  transform: translateY(30px);
+  will-change: transform, opacity;
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.eh-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+.eh-stagger-1 { transition-delay: 0.1s; }
+.eh-stagger-2 { transition-delay: 0.2s; }
+.eh-stagger-3 { transition-delay: 0.3s; }
+.eh-stagger-4 { transition-delay: 0.4s; }
+.eh-stagger-5 { transition-delay: 0.5s; }
 
 /* Page load staggered animations */
 .card-animate:nth-child(1) { animation-delay: calc(var(--animation-delay-base) * 1); }
@@ -436,6 +527,12 @@ body.no-sidebar .main-content {
   display: grid;
   grid-template-columns: 2fr 1fr;
   gap: 24px;
+}
+
+@media (max-width: 1100px) {
+  .dashboard-grid, .dashboard-grid-equal {
+    grid-template-columns: 1fr;
+  }
 }
 
 .dashboard-grid-equal {
@@ -720,6 +817,36 @@ th {
   background-color: var(--keylime-wash);
   color: var(--forest-ink);
   border: 1px solid var(--mint-veil);
+}
+
+.fc-toolbar {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fc-toolbar-chunk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+}
+.fc-header-toolbar {
+  margin-bottom: 1rem !important;
+}
+.fc .fc-toolbar-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(1.2rem, 3vw, 1.75rem);
+  color: var(--forest-ink);
+}
+.fc .fc-button-primary {
+  background-color: var(--sage-mist);
+  border-color: var(--sage-mist);
+  color: var(--forest-ink);
+  text-transform: capitalize;
+}
+.fc .fc-button-primary:hover, .fc .fc-button-primary:not(:disabled).fc-button-active {
+  background-color: var(--forest-ink);
+  border-color: var(--forest-ink);
+  color: var(--cream-paper);
 }
 
 /* ==========================================================================
@@ -1117,11 +1244,12 @@ a:hover {
 .stat-card {
   text-align: center;
   padding: 24px 16px;
+  flex: 1 1 250px;
 }
 
 .stat-card .stat-value {
   font-family: 'Cormorant Garamond', serif;
-  font-size: 48px;
+  font-size: clamp(28px, 4vw, 40px);
   font-weight: 300;
   color: var(--forest-ink);
   line-height: 1;
@@ -1755,22 +1883,33 @@ input:focus, select:focus, textarea:focus {
 .pharmacy-card {
   border: 1px solid var(--border-mist);
   border-radius: 14px;
-  padding: 20px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  transition: transform var(--transition-normal), border-color var(--transition-normal), background-color var(--transition-normal);
+  background-color: var(--cream-paper);
+  transition: transform var(--transition-normal), box-shadow var(--transition-normal);
 }
 
 .pharmacy-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--sage-mist);
-  background-color: var(--keylime-wash);
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(15, 62, 23, 0.08);
 }
 
-.pharmacy-card-icon {
-  font-size: 32px;
-  margin-bottom: 4px;
+.pharmacy-card-image {
+  width: 100%;
+  height: 160px;
+  background-size: cover;
+  background-position: center;
+  background-color: var(--slate-hush);
+  border-bottom: 1px solid var(--border-mist);
+}
+
+.pharmacy-card-content {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
 }
 
 .pharmacy-card-name {
