@@ -45,7 +45,8 @@ class RoleBasedSessionMiddleware:
         await self.app(scope, receive, send_wrapper)
 
 app.add_middleware(RoleBasedSessionMiddleware)
-app.add_middleware(SessionMiddleware, secret_key="supersecretkey", max_age=None)
+import os
+app.add_middleware(SessionMiddleware, secret_key=os.environ.get("SESSION_SECRET", "supersecretkey_dev"), max_age=None)
 
 @app.middleware("http")
 async def add_cache_headers(request: Request, call_next):

@@ -62,6 +62,10 @@ async def post_prescribe(
     if not doctor:
         raise HTTPException(status_code=404, detail="Doctor profile not found")
 
+    patient = fetch_one("SELECT id FROM appointments WHERE patient_id = %s AND doctor_id = %s", (patient_id, doctor["id"]))
+    if not patient:
+        raise HTTPException(status_code=403, detail="Not authorized to prescribe for this patient")
+
     start_date = datetime.date.today()
     end_date = start_date + datetime.timedelta(days=duration_days)
     

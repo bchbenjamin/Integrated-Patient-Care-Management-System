@@ -5,13 +5,7 @@ Passwords must contain: uppercase, special character, number, min 8 chars.
 """
 
 import re
-try:
-    import bcrypt
-except ModuleNotFoundError:
-    import sys, subprocess
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "bcrypt"])
-finally:
-    import bcrypt
+import bcrypt
 from app.core.db import fetch_one, execute_query
 
 

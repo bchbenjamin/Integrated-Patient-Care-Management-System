@@ -237,12 +237,12 @@
             {% for med in medicines %}
             <tr>
                 <td>{{ loop.index }}</td>
-                <td><strong>{{ med.name }}</strong></td>
+                <td><strong>{{ med.medicine_name }}</strong></td>
                 <td>{{ med.dosage }}</td>
                 <td>
                     {{ med.frequency }}
                     {% if med.dose_times %}
-                        <br><small style="color: #666;">(Times: {{ med.dose_times }})</small>
+                        <br><small style="color: #666;">(Times: {{ med.dose_times | join(', ') }})</small>
                     {% elif med.interval_hours %}
                         <br><small style="color: #666;">(Every {{ med.interval_hours }} hours)</small>
                     {% endif %}

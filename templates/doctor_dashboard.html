@@ -106,7 +106,7 @@
             {% endif %}
             
             <div style="flex-grow: 1;"></div>
-            {{ forms.button('Prescribe New Medication', type='button', style='primary', kwargs='style="margin-top:16px;" onclick="document.getElementById(\'prescribe-modal\').classList.add(\'active\')"') }}
+            {{ forms.button('Prescribe New Medication', type='button', style='primary', kwargs='style="margin-top:16px;" onclick="window.location.href=\'/prescribe\'"') }}
         {% endcall %}
     </div>
     
@@ -116,39 +116,7 @@
     </div>
 </div>
 
-<!-- Prescribe Modal -->
-<div class="modal-overlay" id="prescribe-modal">
-    <div class="modal-content">
-        <div class="flex-row" style="justify-content:space-between; align-items:center; margin-bottom:16px;">
-            <h3 style="margin:0;">Prescribe Medication</h3>
-            <button onclick="document.getElementById('prescribe-modal').classList.remove('active')" style="background:none; border:none; font-size:24px; cursor:pointer; color:var(--color-charcoal);">&times;</button>
-        </div>
-        <form method="POST" action="/api/prescribe" class="flex-col" style="gap:12px;">
-            <div class="form-group">
-                <label style="font-size:12px; font-weight:bold;">Member</label>
-                <select name="patient_id" required style="width:100%; padding:6px;">
-                    <option value="">-- Select Patient --</option>
-                    {% for p in my_patients %}
-                    <option value="{{ p.id }}">{{ p.full_name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div style="position:relative;" class="form-group">
-                <label style="font-size:12px; font-weight:bold;">Medicine Name</label>
-                <input type="text" name="medicine_name" id="medicine_search" required style="width:100%; padding:6px;" placeholder="Type to search FDA database..." autocomplete="off">
-                <ul id="medicine_results" style="display:none; position:absolute; top:100%; left:0; right:0; background:white; border:1px solid #ccc; list-style:none; padding:0; margin:0; max-height:150px; overflow-y:auto; z-index:1001;"></ul>
-            </div>
-            {{ forms.input('dosage', label='Dosage', required=True, placeholder='e.g. 500mg') }}
-            {{ forms.input('frequency', label='Frequency', required=True, placeholder='e.g. Twice a day after meals') }}
-            {{ forms.input('duration_days', label='Duration (Days)', type='number', required=True, placeholder='e.g. 5') }}
-            
-            <div class="flex-row" style="gap:8px; margin-top:16px;">
-                {{ forms.button('Prescribe', type='submit', style='primary', class='flex-1') }}
-                {{ forms.button('Cancel', type='button', style='primary', class='flex-1', kwargs='style="background:#ccc; color:#333;" onclick="document.getElementById(\'prescribe-modal\').classList.remove(\'active\')"') }}
-            </div>
-        </form>
-    </div>
-</div>
+
 {% endblock %}
 
 {% block scripts %}

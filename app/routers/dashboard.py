@@ -339,30 +339,7 @@ async def medicine_detail_api(name: str = ""):
         pass
     return []
 
-@router.post("/api/prescribe")
-async def prescribe_medication(
-    request: Request,
-    patient_id: int = Form(...),
-    medicine_name: str = Form(...),
-    dosage: str = Form(...),
-    frequency: str = Form(...),
-    duration_days: int = Form(...)
-):
-    user = request.session.get("user")
-    if not user or user['role'] != 'doctor':
-        return RedirectResponse("/login")
-        
-    doctor = fetch_one("SELECT id FROM doctors WHERE user_id = %s", (user['id'],))
-    
-    appt = fetch_one("SELECT id FROM appointments WHERE patient_id = %s AND doctor_id = %s AND status = 'scheduled'", (patient_id, doctor['id']))
-    if not appt:
-        return RedirectResponse("/doctor_dashboard?error=no_active_appointment", status_code=303)
 
-    execute_query(
-        "INSERT INTO prescriptions (patient_id, doctor_id, medicine_name, dosage, frequency, duration_days) VALUES (%s, %s, %s, %s, %s, %s)",
-        (patient_id, doctor['id'], medicine_name, dosage, frequency, duration_days)
-    )
-    return RedirectResponse("/doctor_dashboard", status_code=303)
 
 @router.post("/api/medication/log")
 async def log_medication(request: Request, prescription_id: int = Form(...)):

@@ -196,6 +196,10 @@ class DoctorAITools:
         if not pat:
             return f"Error: Patient ID {patient_id} does not exist."
             
+        appt = fetch_one("SELECT id FROM appointments WHERE patient_id = %s AND doctor_id = %s", (patient_id, doctor_id))
+        if not appt:
+            return f"Error: Patient ID {patient_id} is not an authorized patient of this doctor."
+            
         payload = {
             "action": "confirm_prescription",
             "patient_id": patient_id,
