@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
 from app.core.oauth_state import issue_oauth_state, consume_oauth_state
-from app.core.db import execute_query, fetch_one
+from app.core.db import execute_query, fetch_one, is_postgres
 import app.services.google_calendar as gc
 import app.services.google_health as gh
 from datetime import datetime, timedelta
@@ -19,17 +19,31 @@ def save_integration(user_id: int, provider: str, tokens: dict):
     expires_in = tokens.get("expires_in", 3600)
     expires_at = datetime.now() + timedelta(seconds=expires_in)
 
-    execute_query(
+    if is_postgres():
+        query = """
+        INSERT INTO user_integrations
+            (user_id, provider, access_token, refresh_token, token_expires_at, scopes)
+        VALUES (%s, %s, %s, %s, %s, %s)
+        ON CONFLICT (user_id, provider) DO UPDATE SET
+            access_token = EXCLUDED.access_token,
+            refresh_token = COALESCE(EXCLUDED.refresh_token, user_integrations.refresh_token),
+            token_expires_at = EXCLUDED.token_expires_at,
+            scopes = EXCLUDED.scopes,
+            updated_at = CURRENT_TIMESTAMP
         """
+    else:
+        query = """
         INSERT INTO user_integrations (user_id, provider, access_token, refresh_token, token_expires_at, scopes)
         VALUES (%s, %s, %s, %s, %s, %s)
-        ON DUPLICATE KEY UPDATE 
+        ON DUPLICATE KEY UPDATE
             access_token = VALUES(access_token),
             refresh_token = COALESCE(VALUES(refresh_token), refresh_token),
             token_expires_at = VALUES(token_expires_at),
             scopes = VALUES(scopes),
             updated_at = CURRENT_TIMESTAMP
-        """,
+        """
+    execute_query(
+        query,
         (
             user_id,
             provider,

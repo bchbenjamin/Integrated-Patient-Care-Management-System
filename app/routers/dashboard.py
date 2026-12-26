@@ -68,7 +68,7 @@ async def patient_dashboard_page(request: Request):
     prescriptions = fetch_all(
         """
         SELECT p.*, u.full_name as doctor_name,
-               (SELECT COUNT(*) FROM medication_logs l WHERE l.prescription_id = p.id AND l.date_taken = CURDATE()) as taken_today
+               (SELECT COUNT(*) FROM medication_logs l WHERE l.prescription_id = p.id AND l.date_taken = CURRENT_DATE) as taken_today
         FROM prescriptions p
         JOIN doctors d ON p.doctor_id = d.id
         JOIN users u ON d.user_id = u.id
@@ -219,14 +219,20 @@ async def admin_dashboard_page(request: Request):
 
 
 @router.post("/admin/add_doctor")
-async def add_doctor(request: Request, full_name: str = Form(...),
-    email: str = Form(...), specialty_id: int = Form(...),
-    experience_years: int = Form(...), initial_password: str = Form(...)):
+async def add_doctor(
+    request: Request,
+    full_name: str = Form(...),
+    email: str = Form(...),
+    specialty_id: int = Form(...),
+    experience_years: int = Form(...),
+    initial_password: str = Form(...),
+):
     user = request.session.get("user")
     if not user or user["role"] != "admin":
         return RedirectResponse("/login", status_code=303)
     from app.core.auth import create_doctor
     import re
+
     full_name, email = full_name.strip(), email.strip().lower()
     if not full_name or len(full_name) > 120:
         return RedirectResponse("/admin_dashboard?doctor_error=invalid_name", status_code=303)
@@ -236,8 +242,9 @@ async def add_doctor(request: Request, full_name: str = Form(...),
         return RedirectResponse("/admin_dashboard?doctor_error=invalid_experience", status_code=303)
     if not fetch_one("SELECT id FROM specialties WHERE id=%s", (specialty_id,)):
         return RedirectResponse("/admin_dashboard?doctor_error=invalid_specialty", status_code=303)
-    success, message = create_doctor(email, initial_password, full_name,
-        specialty_id=specialty_id, experience_years=experience_years)
+    success, message = create_doctor(
+        email, initial_password, full_name, specialty_id=specialty_id, experience_years=experience_years
+    )
     if not success:
         code = "duplicate_email" if "already exists" in message.lower() else "invalid_password"
         return RedirectResponse(f"/admin_dashboard?doctor_error={code}", status_code=303)
@@ -469,9 +476,7 @@ async def log_medication(request: Request, prescription_id: int = Form(...)):
     )
     if not owned_prescription:
         raise HTTPException(status_code=403, detail="Not authorized to log this prescription.")
-    if (
-        owned_prescription.get("start_date") and now.date() < owned_prescription["start_date"]
-    ) or (
+    if (owned_prescription.get("start_date") and now.date() < owned_prescription["start_date"]) or (
         owned_prescription.get("end_date") and now.date() > owned_prescription["end_date"]
     ):
         raise HTTPException(status_code=422, detail="This prescription is not active today.")

@@ -6,7 +6,16 @@ Passwords must contain: uppercase, special character, number, min 8 chars.
 
 import re
 import bcrypt
-from app.core.db import fetch_one, execute_query, get_connection, cache_bust
+from app.core.db import (
+    fetch_one,
+    execute_query,
+    get_connection,
+    release_connection,
+    begin_transaction,
+    insert_id,
+    is_postgres,
+    cache_bust,
+)
 
 
 def hash_password(plain_password: str) -> str:
@@ -121,18 +130,18 @@ def create_doctor(
     hashed = hash_password(password)
     conn = get_connection()
     try:
-        conn.begin()
+        begin_transaction(conn)
         with conn.cursor() as cursor:
             cursor.execute("SELECT id FROM users WHERE email = %s FOR UPDATE", (email,))
             if cursor.fetchone():
                 conn.rollback()
                 return False, "An account with this email already exists."
-            cursor.execute(
-                """INSERT INTO users (email, password_hash, role, full_name, phone)
-                   VALUES (%s, %s, 'doctor', %s, %s)""",
-                (email, hashed, full_name, phone),
-            )
-            user_id = cursor.lastrowid
+            user_insert = """INSERT INTO users (email, password_hash, role, full_name, phone)
+                   VALUES (%s, %s, 'doctor', %s, %s)"""
+            if is_postgres():
+                user_insert += " RETURNING id"
+            cursor.execute(user_insert, (email, hashed, full_name, phone))
+            user_id = insert_id(cursor)
             cursor.execute(
                 """INSERT INTO doctors
                    (user_id, specialty_id, qualification, experience_years, bio)
@@ -146,4 +155,4 @@ def create_doctor(
         conn.rollback()
         raise
     finally:
-        conn.close()
+        release_connection(conn)

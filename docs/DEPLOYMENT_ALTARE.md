@@ -5,16 +5,16 @@ This is an educational/portfolio demonstration, not a clinically validated servi
 ## Architecture and resources
 
 - One `linux/amd64` Docker App built from this repository's root `Dockerfile`.
-- Altare managed MySQL 8.4 with a dedicated least-privilege application user.
+- Neon managed PostgreSQL, using the pooled connection string and SSL.
 - App listens on `0.0.0.0:$PORT`; use `PORT=8000` if the platform does not inject it.
 - Store demo uploads under `UPLOAD_DIR=/data/uploads`, using Altare's persistent `/data` area.
 - Keep Voicebox, local llama.cpp inference and experimental TrOCR disabled. Deterministic workflows and printed-document Tesseract OCR remain available.
 
-Start with **1 GiB RAM and 100–125% CPU**. Keep MySQL managed and separate. Monitor memory, restarts and latency; increase to 1.5–2 GiB only if measurements justify it. Do not allocate the full 4 GiB team quota to this app.
+Start with **1 GiB RAM and 100–125% CPU**. Keep Neon managed and separate. Monitor memory, restarts and latency; increase to 1.5–2 GiB only if measurements justify it. Do not allocate the full 4 GiB team quota to this app.
 
 ## Altare environment variables
 
-Set these in Altare's encrypted app settings, never in Git. Use the exact database endpoint and TLS requirements shown by Altare.
+Set these in Altare's encrypted app settings, never in Git. Use the pooled connection string from the Neon console and retain sslmode=require.
 
 ```dotenv
 APP_ENV=production
@@ -25,13 +25,8 @@ SESSION_HTTPS_ONLY=true
 SESSION_MAX_AGE_SECONDS=1209600
 MAX_UPLOAD_BYTES=12582912
 UPLOAD_DIR=/data/uploads
-DB_HOST=<managed-mysql-host>
-DB_PORT=3306
-DB_USER=<least-privilege-app-user>
-DB_PASSWORD=<strong-database-password>
-DB_NAME=<ease-health-database>
-DB_SSL=true
-DB_SSL_CA=/etc/ssl/certs/ca-certificates.crt
+DATABASE_URL=<Neon pooled PostgreSQL connection string; sslmode=require>
+DB_SSLMODE=require
 DB_POOL_MAX=4
 ALLOW_DB_SEEDING=false
 ALLOW_DB_RESET=false
@@ -46,7 +41,7 @@ Do not use local `db.env`, `dev.env` or `voicebox.env`. Do not set `LOCAL_LLM_RE
 
 ## Database initialization
 
-1. Create a new, empty managed MySQL database and least-privilege app user. Do not import the development database.
+1. Create a new, empty Neon PostgreSQL database/branch and use its pooled connection string. Do not import the development MariaDB database.
 2. Run migrations once from the app image/one-off job with the same production DB settings:
 
    ```bash
@@ -54,6 +49,7 @@ Do not use local `db.env`, `dev.env` or `voicebox.env`. Do not set `LOCAL_LLM_RE
    ```
 
 3. Set `ALLOW_DB_MIGRATIONS=false` again and deploy/restart the web app.
+   With `DATABASE_URL` set, `scripts/migrate.py` selects `migrations/postgres/`; the original MariaDB migrations remain for local development.
 4. Do not run `scripts/seed.py` in production mode. Create synthetic demo accounts through the normal registration flow.
 
 ## Build and verification
@@ -65,4 +61,4 @@ Select this GitHub repository and deployment branch in Altare, use the repositor
 - Verify HTTPS, registration/login, role boundaries, appointments, availability-only pharmacy, PDF generation, upload limits and static assets.
 - Confirm `/voice/status` reports dictation disabled and research LLM/TrOCR remain disabled.
 
-Keep the previous successful revision for rollback. Back up the managed database before future schema changes; never reset it as a rollback shortcut.
+Keep the previous successful revision for rollback. Back up the Neon database before future schema changes; never reset it as a rollback shortcut.
