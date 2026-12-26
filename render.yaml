@@ -1,0 +1,44 @@
+services:
+  - type: web
+    name: ease-health
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      - key: PORT
+        value: "10000"
+      - key: SESSION_SECRET
+        sync: false
+      - key: SESSION_HTTPS_ONLY
+        value: "true"
+      - key: SESSION_MAX_AGE_SECONDS
+        value: "1209600"
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SSLMODE
+        value: require
+      - key: DB_POOL_MAX
+        value: "4"
+      - key: ALLOW_DB_SEEDING
+        value: "false"
+      - key: ALLOW_DB_RESET
+        value: "false"
+      - key: ALLOW_DB_MIGRATIONS
+        value: "false"
+      - key: MAX_UPLOAD_BYTES
+        value: "12582912"
+      - key: LOCAL_LLM_ENABLED
+        value: "false"
+      - key: LOCAL_LLM_REQUIRED
+        value: "false"
+      - key: OCR_RUNTIME_ENABLED
+        value: "false"
+      - key: VOICE_INPUT_ENABLED
+        value: "false"

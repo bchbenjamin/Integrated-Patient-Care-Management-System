@@ -1,3 +1,5 @@
+> Superseded for the current hosting target: use [DEPLOYMENT_RENDER.md](DEPLOYMENT_RENDER.md). This file is retained only as the earlier Altare deployment reference.
+
 # Ease Health demo deployment on Altare
 
 This is an educational/portfolio demonstration, not a clinically validated service. Use synthetic demo accounts and data only. Never upload real patient records.
