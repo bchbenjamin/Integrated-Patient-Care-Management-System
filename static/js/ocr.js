@@ -18,16 +18,16 @@ const EaseOCR = (function() {
         if (!file) return;
 
         // Validate file type
-        const validTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
+        const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
         if (!validTypes.includes(file.type)) {
-            alert('Please upload an image (JPEG, PNG) or PDF file.');
+            alert('Please upload a JPEG, PNG, WebP image or PDF file.');
             input.value = '';
             return;
         }
 
         // Validate file size (max 10MB)
-        if (file.size > 10 * 1024 * 1024) {
-            alert('File size must be less than 10MB.');
+        if (file.size > 12 * 1024 * 1024) {
+            alert('File size must be less than 12MB.');
             input.value = '';
             return;
         }

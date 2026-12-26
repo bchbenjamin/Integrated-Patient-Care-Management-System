@@ -48,7 +48,7 @@
 {% block content %}
 <div style="width: 100%; height: 100%;">
     <!-- Include the AI chat component inline -->
-    {{ chat.ai_chat(user_name=user.full_name, endpoint=('/doctor_chat' if user.role == 'doctor' else '/chat')) }}
+    {{ chat.ai_chat(user_name=user.full_name, endpoint=('/doctor_chat' if user.role == 'doctor' else '/chat'), default_message=('Doctor mode: use the patient-record and prescription forms; local AI is disabled pending safety checks.' if user.role == 'doctor' else 'Ask to view your recorded appointments or prescriptions, or draft an appointment with the doctor, date and time. Clinical advice is disabled.')) }}
 </div>
 {% endblock %}
 

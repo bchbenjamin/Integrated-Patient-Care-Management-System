@@ -2,9 +2,10 @@
 medicine_details.py — Aggregated medicine information service.
 Provides medicine cost estimates and pill images from public APIs.
 """
+
 import time
 import httpx
-from typing import Dict, Optional, List, Tuple
+from typing import Dict, Optional, Tuple
 
 # In-memory cache for medicine details
 _details_cache: Dict[str, Tuple[dict, float]] = {}
@@ -18,7 +19,7 @@ async def get_medicine_image(medicine_name: str) -> Optional[str]:
             resp = await client.get(
                 "https://rximage.nlm.nih.gov/api/rximage/1/rxbase",
                 params={"name": medicine_name, "rxtty": "SCD", "resolution": 2},
-                timeout=5.0
+                timeout=5.0,
             )
             if resp.status_code == 200:
                 data = resp.json()
@@ -62,21 +63,20 @@ async def get_medicine_cost(medicine_name: str) -> Optional[dict]:
         "doxycycline": {"cost": 0.75, "unit": "capsule", "range": "$10-$25 for 20 capsules"},
         "ranitidine": {"cost": 0.20, "unit": "tablet", "range": "$5-$12 for 30 tablets"},
     }
-    
+
     name_lower = medicine_name.strip().lower()
-    
+
     # Check reference database first
     for key, data in REFERENCE_COSTS.items():
         if key in name_lower or name_lower in key:
             return data
-    
+
     # Try real-time lookup via NLM RxNorm + NADAC pricing
     try:
         async with httpx.AsyncClient() as client:
             # First get RxCUI
             resp = await client.get(
-                f"https://rxnav.nlm.nih.gov/REST/rxcui.json?name={medicine_name}&search=1",
-                timeout=5.0
+                f"https://rxnav.nlm.nih.gov/REST/rxcui.json?name={medicine_name}&search=1", timeout=5.0
             )
             if resp.status_code == 200:
                 data = resp.json()
@@ -84,10 +84,9 @@ async def get_medicine_cost(medicine_name: str) -> Optional[dict]:
                 rxcui_list = rxcui_group.get("rxnormId", [])
                 if rxcui_list:
                     # Try NADAC pricing API
-                    rxcui = rxcui_list[0]
                     price_resp = await client.get(
                         f"https://data.medicaid.gov/resource/tau9-gfwr.json?ndc_description={medicine_name}",
-                        timeout=5.0
+                        timeout=5.0,
                     )
                     if price_resp.status_code == 200:
                         price_data = price_resp.json()
@@ -98,11 +97,11 @@ async def get_medicine_cost(medicine_name: str) -> Optional[dict]:
                                     "cost": float(nadac),
                                     "unit": "unit",
                                     "range": f"${float(nadac):.2f} per unit (NADAC)",
-                                    "source": "NADAC"
+                                    "source": "NADAC",
                                 }
     except Exception:
         pass
-    
+
     return None
 
 
@@ -110,31 +109,27 @@ async def get_medicine_details(medicine_name: str) -> dict:
     """Get comprehensive medicine details including cost, image, and FDA info."""
     cache_key = medicine_name.strip().lower()
     now = time.time()
-    
+
     # Check cache
     if cache_key in _details_cache:
         cached, expiry = _details_cache[cache_key]
         if now < expiry:
             return cached
-    
-    details = {
-        "name": medicine_name,
-        "image_url": None,
-        "cost": None,
-        "fda_info": None
-    }
-    
+
+    details = {"name": medicine_name, "image_url": None, "cost": None, "fda_info": None}
+
     # Fetch image and cost in parallel
     import asyncio
+
     image_task = asyncio.create_task(get_medicine_image(medicine_name))
     cost_task = asyncio.create_task(get_medicine_cost(medicine_name))
-    
+
     # Fetch FDA info
     try:
         async with httpx.AsyncClient() as client:
             resp = await client.get(
                 f"https://api.fda.gov/drug/label.json?search=openfda.brand_name:{medicine_name}+openfda.generic_name:{medicine_name}&limit=1",
-                timeout=5.0
+                timeout=5.0,
             )
             if resp.status_code == 200:
                 data = resp.json()
@@ -142,8 +137,12 @@ async def get_medicine_details(medicine_name: str) -> dict:
                 if results:
                     item = results[0]
                     details["fda_info"] = {
-                        "brand_name": item.get("openfda", {}).get("brand_name", [""])[0] if item.get("openfda", {}).get("brand_name") else "",
-                        "generic_name": item.get("openfda", {}).get("generic_name", [""])[0] if item.get("openfda", {}).get("generic_name") else "",
+                        "brand_name": item.get("openfda", {}).get("brand_name", [""])[0]
+                        if item.get("openfda", {}).get("brand_name")
+                        else "",
+                        "generic_name": item.get("openfda", {}).get("generic_name", [""])[0]
+                        if item.get("openfda", {}).get("generic_name")
+                        else "",
                         "purpose": item.get("purpose", [""])[0] if item.get("purpose") else "",
                         "warnings": item.get("warnings", [""])[0][:500] if item.get("warnings") else "",
                         "dosage_forms": item.get("openfda", {}).get("dosage_form", []),
@@ -151,9 +150,9 @@ async def get_medicine_details(medicine_name: str) -> dict:
                     }
     except Exception:
         pass
-    
+
     details["image_url"] = await image_task
     details["cost"] = await cost_task
-    
+
     _details_cache[cache_key] = (details, now + DETAILS_CACHE_TTL)
     return details

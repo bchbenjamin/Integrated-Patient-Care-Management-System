@@ -6,3 +6,20 @@ __pycache__
 CONTEXT
 *.pem
 *.sqlite3
+# Local environments, secrets, training data and generated models
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+artifacts/
+models/
+training-data/
+hf-cache/
+logs/
+data/uploads/

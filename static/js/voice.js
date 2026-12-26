@@ -1,360 +1,60 @@
-/**
- * Ease Health — Voice Module
- * Provides Speech-to-Text (STT) via SpeechRecognition API
- * and Text-to-Speech (TTS) via SpeechSynthesis API.
- * 
- * Usage:
- *   <script src="/static/js/voice.js"></script>
- *   EaseVoice.speak('Hello world');
- *   EaseVoice.toggleRecording();
- */
-const EaseVoice = (function() {
-    'use strict';
-
-    // === TTS (Text-to-Speech) ===
-    let voices = [];
-    let ttsEnabled = false;
-    let selectedVoiceIndex = 0;
-
-    function initTTS() {
-        if (!('speechSynthesis' in window)) return;
-
-        function populateVoices() {
-            voices = window.speechSynthesis.getVoices();
-            const voiceSelect = document.getElementById('voice-select');
-            if (!voiceSelect) return;
-            voiceSelect.innerHTML = '';
-            
-            // Smart voice selection logic
-            let bestMatchIndex = 0;
-            let highestScore = -1;
-
-            voices.forEach((voice, i) => {
-                const option = document.createElement('option');
-                option.textContent = voice.name + ' (' + voice.lang + ')';
-                option.value = i;
-                
-                let score = -1;
-                const name = voice.name.toLowerCase();
-                const lang = voice.lang.toLowerCase();
-
-                if (lang.includes('en-us') || lang.includes('en-gb')) {
-                    score = 0;
-                    if (name.includes('female') || name.includes('samantha') || name.includes('karen') || name.includes('zira')) {
-                        score = 7;
-                    }
-                    if (name.includes('google') && name.includes('us english') && name.includes('female')) {
-                        score = 8;
-                    }
-                    if (name.includes('microsoft') && name.includes('natural')) {
-                        score = 9;
-                    }
-                    if (name.includes('natural') || name.includes('neural')) {
-                        score = 10;
-                    }
-                }
-
-                if (score > highestScore) {
-                    highestScore = score;
-                    bestMatchIndex = i;
-                }
-                
-                voiceSelect.appendChild(option);
-            });
-
-            if (voices.length > 0 && !voiceSelect.dataset.defaultSet) {
-                voiceSelect.selectedIndex = bestMatchIndex;
-                selectedVoiceIndex = bestMatchIndex;
-                voiceSelect.dataset.defaultSet = '1';
-            }
-        }
-
-        populateVoices();
-        if (speechSynthesis.onvoiceschanged !== undefined) {
-            speechSynthesis.onvoiceschanged = populateVoices;
-        }
-
-        const toggle = document.getElementById('voice-toggle');
-        if (toggle) {
-            ttsEnabled = toggle.checked;
-            toggle.addEventListener('change', function() {
-                ttsEnabled = this.checked;
-            });
-        }
-        
-        const voiceSelect = document.getElementById('voice-select');
-        if (voiceSelect) {
-            voiceSelect.addEventListener('change', function() {
-                selectedVoiceIndex = parseInt(this.value);
-            });
-        }
-    }
-
-    function chunkText(text) {
-        if (text.length <= 200) return [text];
-        // Split by sentences roughly
-        const chunks = text.match(/[^.!?]+[.!?]+/g) || [text];
-        return chunks;
-    }
-
-    function doSpeak(text, onProgress) {
-        return new Promise((resolve) => {
-            const utterance = new SpeechSynthesisUtterance(text);
-            if (voices[selectedVoiceIndex]) {
-                utterance.voice = voices[selectedVoiceIndex];
-            }
-            utterance.rate = 0.95;
-            utterance.pitch = 1.15;
-
-            if (onProgress) {
-                utterance.onboundary = function(event) {
-                    if (event.name === 'word') {
-                        onProgress(text.substring(0, event.charIndex + event.charLength));
-                    }
-                };
-            }
-
-            utterance.onend = resolve;
-            utterance.onerror = resolve;
-
-            window.speechSynthesis.speak(utterance);
-        });
-    }
-
-    async function processSpeech(text, callbacks = {}) {
-        const chunks = chunkText(text);
-        const statusEl = document.getElementById('voice-status');
-        if (statusEl) {
-            statusEl.textContent = 'Speaking...';
-            statusEl.classList.add('speaking');
-        }
-        if (callbacks.onStart) callbacks.onStart();
-        
-        let spokenSoFar = '';
-        for (const chunk of chunks) {
-            if (!('speechSynthesis' in window)) break;
-            if (window.speechSynthesis.paused) {
-                window.speechSynthesis.resume();
-            }
-            
-            await doSpeak(chunk, (progressText) => {
-                if (callbacks.onProgress) {
-                    callbacks.onProgress(spokenSoFar + progressText);
-                }
-            });
-            spokenSoFar += chunk + ' ';
-            if (callbacks.onProgress) {
-                callbacks.onProgress(spokenSoFar);
-            }
-        }
-        
-        if (statusEl) {
-            statusEl.textContent = '';
-            statusEl.classList.remove('speaking');
-        }
-        if (callbacks.onEnd) callbacks.onEnd();
-    }
-
-    function speak(text, callbacks = {}) {
-        if (!ttsEnabled || !('speechSynthesis' in window)) {
-            if (callbacks.onEnd) callbacks.onEnd();
-            return;
-        }
-        // Strip markdown
-        const cleanText = text.replace(/\*\*(.*?)\*\*/g, '$1').replace(/<[^>]*>/g, '');
-        if (!cleanText.trim()) {
-            if (callbacks.onEnd) callbacks.onEnd();
-            return;
-        }
-
-        // Cancel any ongoing speech
-        window.speechSynthesis.cancel();
-        
-        processSpeech(cleanText, callbacks);
-    }
-
-    function speakDirect(text) {
-        // Speak regardless of toggle state (for manual "read aloud" buttons)
-        if (!('speechSynthesis' in window)) return;
-        const cleanText = text.replace(/\*\*(.*?)\*\*/g, '$1').replace(/<[^>]*>/g, '');
-        if (!cleanText.trim()) return;
-        
-        window.speechSynthesis.cancel();
-        processSpeech(cleanText);
-    }
-
-    function stopSpeaking() {
-        if ('speechSynthesis' in window) {
-            window.speechSynthesis.cancel();
-            const statusEl = document.getElementById('voice-status');
-            if (statusEl) {
-                statusEl.textContent = '';
-                statusEl.classList.remove('speaking');
-            }
-        }
-    }
-
-    // === STT (Speech-to-Text) ===
-    let recognition = null;
-    let isRecording = false;
-
-    function initSTT() {
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRecognition) {
-            // Hide voice input button if not supported
-            const btn = document.getElementById('voice-input-btn');
-            if (btn) btn.style.display = 'none';
-            return;
-        }
-
-        recognition = new SpeechRecognition();
-        recognition.continuous = false;
-        recognition.interimResults = true;
-        recognition.lang = 'en-US';
-
-        recognition.onresult = function(event) {
-            const input = document.getElementById('chat-input');
-            if (input) {
-                let finalTrans = '';
-                let interimTrans = '';
-                for (let i = 0; i < event.results.length; i++) {
-                    if (event.results[i].isFinal) {
-                        finalTrans += event.results[i][0].transcript;
-                    } else {
-                        interimTrans += event.results[i][0].transcript;
-                    }
-                }
-                
-                input.value = finalTrans + interimTrans;
-            }
-        };
-
-        recognition.onend = function() {
-            isRecording = false;
-            updateRecordingUI();
-            // DO NOT auto-send. Let user review and send manually.
-        };
-
-        recognition.onerror = function(event) {
-            console.error('Speech recognition error:', event.error);
-            isRecording = false;
-            updateRecordingUI();
-        };
-    }
-    
-    function updateRecordingUI() {
-        const btn = document.getElementById('voice-input-btn');
-        if (!btn) return;
-        
-        if (isRecording) {
-            btn.classList.add('recording');
-            btn.style.animation = 'pulse 1.5s infinite';
-            btn.style.backgroundColor = 'var(--sage-mist, #b1dbb8)';
-            btn.style.color = 'var(--forest-ink, #0f3e17)';
-        } else {
-            btn.classList.remove('recording');
-            btn.style.animation = 'none';
-            btn.style.backgroundColor = '';
-            btn.style.color = '';
-        }
-    }
-
-    function toggleRecording() {
-        if (!recognition) {
-            alert('Speech recognition is not supported in your browser. Please use Chrome or Edge.');
-            return;
-        }
-
-        if (isRecording) {
-            recognition.stop();
-            isRecording = false;
-        } else {
-            recognition.start();
-            isRecording = true;
-        }
-        updateRecordingUI();
-    }
-
-    let directCallback = null;
-    let fsRecognition = null;
-    
-    let silenceTimeout = null;
-    
-    function startDirectRecognition(callback) {
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRecognition) return;
-        
-        directCallback = callback;
-        if (!fsRecognition) {
-            fsRecognition = new SpeechRecognition();
-            fsRecognition.continuous = true;
-            fsRecognition.interimResults = true;
-            fsRecognition.lang = 'en-US';
-            
-            fsRecognition.onresult = function(event) {
-                let finalTrans = '';
-                let interimTrans = '';
-                for (let i = 0; i < event.results.length; i++) {
-                    if (event.results[i].isFinal) {
-                        finalTrans += event.results[i][0].transcript;
-                    } else {
-                        interimTrans += event.results[i][0].transcript;
-                    }
-                }
-                const text = finalTrans + interimTrans;
-                if(directCallback) directCallback(text, false);
-                
-                // Clear existing timeout
-                if (silenceTimeout) clearTimeout(silenceTimeout);
-                // Set new timeout for 1.5 seconds of silence
-                if (text.trim()) {
-                    silenceTimeout = setTimeout(() => {
-                        fsRecognition.stop();
-                    }, 1500);
-                }
-            };
-            
-            fsRecognition.onend = function() {
-                if (silenceTimeout) clearTimeout(silenceTimeout);
-                if(directCallback) directCallback('', true);
-                isRecording = false;
-            };
-        }
-        
-        isRecording = true;
-        if (silenceTimeout) clearTimeout(silenceTimeout);
-        fsRecognition.start();
-    }
-    
-    function stopDirectRecognition() {
-        if(fsRecognition) fsRecognition.stop();
-        isRecording = false;
-    }
-
-    // Initialize on DOM ready
-    function init() {
-        initTTS();
-        initSTT();
-    }
-
-    // Auto-init when DOM is ready
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
-        init();
-    }
-
-    // Make toggleRecording globally available
-    window.toggleVoiceInput = toggleRecording;
-
-    return {
-        init,
-        speak,
-        speakDirect,
-        stopSpeaking,
-        toggleRecording,
-        startDirectRecognition,
-        stopDirectRecognition,
-        isRecording: () => isRecording
-    };
+/* Ease Health: private local dictation + optional browser read-aloud. */
+const EaseVoice = (() => {
+'use strict';
+let voices=[],ttsEnabled=false,voiceIndex=0;
+function initTTS(){
+ if(!('speechSynthesis'in window))return;
+ const select=document.getElementById('voice-select'),toggle=document.getElementById('voice-toggle');
+ function load(){voices=speechSynthesis.getVoices();if(!select)return;select.innerHTML='';voices.forEach((v,i)=>{const o=document.createElement('option');o.value=i;o.textContent=v.name+' ('+v.lang+')';select.appendChild(o);});if(voices.length&&!select.dataset.ready){voiceIndex=Math.max(0,voices.findIndex(v=>v.lang.toLowerCase()==='en-in'));select.value=voiceIndex;select.dataset.ready='1';}}
+ load();speechSynthesis.onvoiceschanged=load;
+ if(toggle){ttsEnabled=toggle.checked;toggle.addEventListener('change',()=>ttsEnabled=toggle.checked);}
+ if(select)select.addEventListener('change',()=>voiceIndex=Number(select.value)||0);
+}
+function speak(text,cb={}){if(!ttsEnabled||!('speechSynthesis'in window)){if(cb.onEnd)cb.onEnd();return;}const clean=text.replace(/\*\*(.*?)\*\*/g,'$1').replace(/<[^>]*>/g,'').trim();if(!clean){if(cb.onEnd)cb.onEnd();return;}speechSynthesis.cancel();if(cb.onStart)cb.onStart();const u=new SpeechSynthesisUtterance(clean);if(voices[voiceIndex])u.voice=voices[voiceIndex];u.rate=.95;u.pitch=1.08;u.onboundary=e=>{if(e.name==='word'&&cb.onProgress)cb.onProgress(clean.slice(0,e.charIndex+e.charLength));};u.onend=()=>{if(cb.onEnd)cb.onEnd();};u.onerror=()=>{if(cb.onEnd)cb.onEnd();};speechSynthesis.speak(u);}
+function speakDirect(t){const was=ttsEnabled;ttsEnabled=true;speak(t);ttsEnabled=was;}
+function stopSpeaking(){if('speechSynthesis'in window)speechSynthesis.cancel();}
+let recorder=null,stream=null,chunks=[],recording=false,transcribing=false,cancelled=false,consent=false,baseText='',limitTimer=null,durationTimer=null,recordingStartedAt=0;
+const el=id=>document.getElementById(id);
+function panel(state,title,caption){const p=el('voice-live-panel');if(p){p.hidden=false;p.dataset.state=state;}if(el('voice-live-title'))el('voice-live-title').textContent=title;if(el('voice-live-caption'))el('voice-live-caption').textContent=caption;}
+function release(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;if(limitTimer)clearTimeout(limitTimer);limitTimer=null;if(durationTimer)clearInterval(durationTimer);durationTimer=null;}
+function ui(){const b=el('voice-input-btn');if(!b)return;b.classList.toggle('recording',recording);b.classList.toggle('transcribing',transcribing);b.setAttribute('aria-pressed',String(recording));b.disabled=transcribing;if(recording)panel('recording','Listening…','Speak naturally. Finish when you are done.');if(transcribing)panel('transcribing','Transcribing privately…','Your recording is being processed by the local speech model.');if(!recording&&!transcribing)b.title='Dictate a message privately';}
+function initSTT(){const b=el('voice-input-btn');if(!b)return;if((!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)||!window.MediaRecorder){b.disabled=true;b.title='Audio recording is not supported in this browser.';return;}fetch('/voice/status',{credentials:'same-origin'}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{b.disabled=!d.enabled;b.title=d.enabled?'Dictate a message privately':'Local transcription is not configured yet.';}).catch(()=>{b.disabled=true;b.title='Could not check local transcription status.';});}
+async function start(){
+ try{
+  baseText=el('chat-input')?el('chat-input').value.trimEnd():'';chunks=[];cancelled=false;
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  const types=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'],mime=types.find(t=>MediaRecorder.isTypeSupported(t));
+  recorder=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+  recorder.onerror=()=>{release();recording=false;transcribing=false;panel('error','Recording interrupted','The microphone recording failed. Please try again.');ui();};
+  recorder.onstop=async()=>{
+   const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});chunks=[];recorder=null;release();recording=false;
+   if(cancelled){transcribing=false;panel('idle','Recording cancelled','No audio was sent for transcription.');ui();return;}
+   if(!blob.size){transcribing=false;panel('error','No audio captured','Check your microphone and try again.');ui();return;}
+   await transcribe(blob);
+  };
+  recorder.start(250);recording=true;recordingStartedAt=Date.now();ui();durationTimer=setInterval(()=>{const title=el('voice-live-title');if(title&&recording){const n=Math.floor((Date.now()-recordingStartedAt)/1000);title.textContent='Listening · '+String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}},1000);limitTimer=setTimeout(()=>{if(recording){panel('recording','Maximum length reached','Finishing your recording…');stopRecording();}},60000);
+ }catch(e){release();recording=false;panel('error','Microphone unavailable',(e&&e.name)==='NotAllowedError'?'Microphone permission was denied. Allow access in browser settings.':'Could not start the microphone. Check permissions and try again.');ui();}
+}
+async function transcribe(blob){
+ transcribing=true;ui();
+ try{
+  const form=new FormData(),ext=blob.type.includes('ogg')?'ogg':blob.type.includes('mp4')?'m4a':'webm';form.append('file',blob,'dictation.'+ext);form.append('language','en');
+  const r=await fetch('/voice/transcribe',{method:'POST',body:form,credentials:'same-origin'}),d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||'Local transcription is unavailable. Please try again.');
+  const transcript=typeof d.text==='string'?d.text.trim():'';if(!transcript)throw new Error('No speech was recognised. Try speaking closer to your microphone.');
+  const input=el('chat-input');if(input){input.value=baseText+(baseText&&!/\s$/.test(baseText)?' ':'')+transcript;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();}
+  panel('ready','Transcript ready','Review and edit the text before sending. Nothing was submitted.');
+ }catch(e){panel('error','Transcription failed',e.message||'Please try recording again.');}
+ finally{transcribing=false;ui();if(el('voice-input-btn'))el('voice-input-btn').disabled=false;}
+}
+function toggleRecording(){if(recording){stopRecording();return;}if(transcribing)return;if(!consent){(el('voice-consent-card')&&el('voice-consent-card').classList.add('active'));return;}start();}
+function acceptVoiceConsent(){consent=true;(el('voice-consent-card')&&el('voice-consent-card').classList.remove('active'));start();}
+function dismissVoiceConsent(){(el('voice-consent-card')&&el('voice-consent-card').classList.remove('active'));}
+function stopRecording(){if(recorder&&recorder.state==='recording')recorder.stop();}
+function cancelRecording(){if(recording&&recorder){cancelled=true;recorder.stop();}}
+function startDirectRecognition(){return false;}function stopDirectRecognition(){}
+function init(){initTTS();initSTT();}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+window.toggleVoiceInput=toggleRecording;
+return{init,speak,speakDirect,stopSpeaking,toggleRecording,stopRecording,cancelRecording,acceptVoiceConsent,dismissVoiceConsent,startDirectRecognition,stopDirectRecognition,isRecording:()=>recording,isTranscribing:()=>transcribing};
 })();

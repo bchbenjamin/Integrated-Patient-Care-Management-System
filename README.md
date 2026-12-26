@@ -1,130 +1,88 @@
-<div align="center">
-  <img src="https://img.icons8.com/color/96/000000/heart-health.png" alt="Ease Health Logo" width="80" height="80">
+# Ease Health — Integrated Patient Care Management System
 
-  # 🏥 Ease Health: Patient Care Management System for Healthcare Services (PCMSHS)
-  
-  **A next-generation, AI-powered healthcare management platform built for modern clinics.**
+Ease Health is a full-stack patient-care management project built with FastAPI, server-rendered templates, MySQL/TiDB-compatible storage and document-processing tools. It includes patient, doctor and administrator workflows, appointment management, prescriptions, an availability-only pharmacy catalogue, integrations and a constrained assistant UI.
 
-  [![Python](https://img.shields.io/badge/Python-3.11+-blue.svg?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-  [![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com/)
-  [![MySQL](https://img.shields.io/badge/MySQL-4479A1.svg?style=for-the-badge&logo=mysql&logoColor=white)](https://www.mysql.com/)
-  [![TiDB](https://img.shields.io/badge/TiDB-Cloud-313262.svg?style=for-the-badge&logo=tidb&logoColor=white)](https://tidbcloud.com/)
-  [![Groq](https://img.shields.io/badge/Groq-AI_Powered-f55036.svg?style=for-the-badge&logo=groq&logoColor=white)](https://groq.com/)
-  [![Infosys](https://img.shields.io/badge/Infosys-Springboard-007CC3.svg?style=for-the-badge)](#)
-</div>
+> **Status:** research/portfolio software, not a certified clinical system. Do not use it for unattended clinical decisions or real patient data without separate security, privacy and clinical validation.
 
----
+## Architecture
+- **Web:** FastAPI, Jinja2 templates, static JavaScript/CSS.
+- **Database:** MySQL/TiDB via PyMySQL and a lazy, bounded connection pool.
+- **Authentication:** signed Starlette sessions and bcrypt. Production requires a strong `SESSION_SECRET`.
+- **AI:** local-only OpenAI-compatible endpoint via `langchain-openai`; llama.cpp runs in the same Docker container. No external LLM API is required.
+- **OCR:** Tesseract for printed/scanned text, PyMuPDF for PDFs, and an experimental TrOCR word-candidate path for handwriting. Every candidate is unverified.
+- **PDF:** WeasyPrint with Pango/Cairo system dependencies.
 
-## 🌟 Overview
+The LLM is not a medical knowledge base. Fine-tuning teaches workflow behaviour; current patient facts must come from authenticated database retrieval at request time. Never train on patient records. The local patient assistant is limited to administrative workflows; it must not provide diagnosis or medication advice.
 
-The **Patient Care Management System for Healthcare Services (PCMSHS)**, branded as **Ease Health**, is a full-stack, AI-integrated web application designed to streamline clinic operations. It provides dedicated portals for **Patients, Doctors, and Administrators**, ensuring a seamless healthcare experience from booking to consultation.
+## Local development
+Python 3.11 is supported. Install Tesseract and WeasyPrint native dependencies, then:
 
-Built with a stunning, custom-designed **Bioluminescent UI**, it rejects the sterile look of traditional medical software in favor of a modern, engaging, and premium aesthetic.
-
----
-
-## ✨ Comprehensive Feature Set
-
-### 🔐 1. Role-Based Access Control & Security
-- **Multi-Tier Portals:** Distinct dashboards for **Admins**, **Doctors**, and **Patients**.
-- **Secure Authentication:** Passwords are encrypted and hashed using `bcrypt`.
-- **Session Management:** Secure, persistent sessions using Starlette SessionMiddleware.
-
-### 🤖 2. AI-Powered Smart Booking (Groq + LLaMA 3)
-- **Natural Language Appointments:** Patients can book appointments by simply typing what they need.
-- **Strict Tool Usage:** The LLM leverages safe Python method bindings (`@tool`) to interact with the database instead of executing raw SQL.
-
-### 📅 3. Interactive Healthcare Scheduling
-- **Dashboard Interfaces:** Efficient and minimal dashboards built with HTML/CSS.
-- **Direct Booking:** Patients can manage appointments directly from their dashboards.
-
-### 🎨 4. Premium "Ease Health" Design System
-- **Bioluminescent Aesthetic:** Sage Mist (`#b1dbb8`), Forest Ink (`#0f3e17`), and Slate Hush (`#b6ced5`).
-- **Google Fonts Integration:** Utilizes modern typography (Cormorant Garamond and Inter) for maximum legibility and elegance.
-
----
-
-## 🛠️ Technology Stack
-
-| Category | Technology |
-|---|---|
-| **Frontend** | HTML5, Vanilla CSS, Jinja2 Templates, Vanilla JavaScript |
-| **Backend Framework** | [FastAPI](https://fastapi.tiangolo.com/) |
-| **Database** | [MySQL](https://www.mysql.com/) (Hosted on [TiDB Cloud](https://en.pingcap.com/tidb-cloud/)) |
-| **Database Driver** | `pymysql` (Pure Python MySQL client) |
-| **AI Integration** | [Groq API](https://groq.com/) (LLaMA 3), `langchain-groq` |
-| **Authentication** | `bcrypt`, `itsdangerous` |
-
----
-
-## 🚀 Milestones
-
-- **Milestone 2 (Completed):** Entire application successfully migrated from Streamlit to FastAPI + Jinja2 + Vanilla JS/CSS.
-- **Milestone 3 (Completed):** Integrated RxNorm for medicine search proxy, WeasyPrint PDF generation for prescriptions, standalone `/prescribe` GUI, unification of Jinja2 components, CSS variables centralization, PWA manifest addition, and motion/animation integration.
-- **Milestone 4 (Completed):** Gemini-style synced Voice Mode, Outlook SMTP Email & 2FA system, Tesseract OCR for document parsing, complete migration from emojis to vector SVGs, and rebranding to Patient Care Management System for Healthcare Services.
-
----
-
-## 🛠️ Getting Started
-
-### 1. Prerequisites
-Ensure you have Python 3.11+ installed.
-
-### 2. Clone & Install
 ```bash
-git clone <repository-url>
-cd Springboard
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+cp .env.example .env
+# Configure DB_HOST, DB_USER, DB_PASSWORD, DB_NAME and SESSION_SECRET.
+uv venv --python 3.11 .venv
+uv pip install --python .venv/bin/python -r requirements-dev.lock
+APP_ENV=development .venv/bin/python -m uvicorn app.main:app --reload --port 8000
 ```
 
-### 3. Environment Configuration
-Create a `.env` file in the root directory:
-```env
-# TiDB Cloud MySQL Connection
-DB_HOST=gateway01.ap-northeast-1.prod.aws.tidbcloud.com
-DB_USER=your_username.root
-DB_PASSWORD=your_password
-DB_NAME=test_db
-DB_PORT=4000
+The app expects an existing MySQL/TiDB database. Run `python scripts/migrate.py` for a read-only pending-migration review, then `python scripts/migrate.py --apply` explicitly. Production migrations require `ALLOW_DB_MIGRATIONS=true`; application startup never migrates automatically. `update_db.sql` is a deprecated pointer to `migrations/002_prescriptions.sql`.
 
-# Groq API Key
-GROQ_API_KEY=gsk_your_api_key_here
-```
+## Docker
 
-### 4. Database Initialization
 ```bash
-python scripts/seed.py
+cp .env.example .env
+# Edit .env; never commit it.
+mkdir -p models
+# Put the tested GGUF file at models/ease-health-llm.gguf.
+docker compose up --build
 ```
 
-### 5. Launch the Application
-Start the Uvicorn server to run the FastAPI app:
+The image uses hashed lockfiles, installs Tesseract and WeasyPrint native libraries, and runs as a non-root user. Compose persists uploads in a named volume and bind-mounts the local `./models` directory at `/models`; keep model files out of Git. The local model server starts only when LOCAL_LLM_ENABLED=true and the GGUF exists; with the default false setting, no model download or server startup occurs. For production set `LOCAL_LLM_REQUIRED=true` and provide `LLM_SHA256`; startup fails closed if the artifact is missing or its hash does not match.
+
+Production must set `SESSION_SECRET`, `SESSION_HTTPS_ONLY=true`, database TLS credentials and persistent upload/object storage. Never commit `.env` or model weights.
+
+## Health checks
+- `GET /healthz` — process health, independent of database.
+- `GET /readyz` — database readiness, plus local LLM health when `LOCAL_LLM_REQUIRED=true`; HTTP 503 when a required dependency is unavailable.
+
+## Tests and lint
+
 ```bash
-python -m uvicorn app.main:app
+APP_ENV=development SESSION_SECRET=test-only-secret PYTHONPATH=. .venv/bin/pytest -q
+.venv/bin/ruff check app scripts tests
 ```
-Visit `http://localhost:8000` in your web browser.
 
----
+OCR tests require the Tesseract executable, not just its Python wrapper.
 
-## 👥 Default Test Accounts
-After running `seed.py`, you can log in with:
+## Local model training
 
-| Role | Email | Password |
-|---|---|---|
-| **Admin** | `admin@ease.health` | `admin` |
-| **Doctor (Cardiology)** | `dr.sharma@ease.health` | `Doctor@123` |
-| **Doctor (Neurology)** | `dr.patel@ease.health` | `Doctor@123` |
-| **Doctor (Pediatrics)** | `dr.gupta@ease.health` | `Doctor@123` |
-| **Patient** | `rahul.mehta@email.com` | `Patient@123` |
-| **Patient** | `sneha.reddy@email.com` | `Patient@123` |
-| **Patient** | `amit.kumar@email.com` | `Patient@123` |
-| **Patient** | `priya.nair@email.com` | `Patient@123` |
-| **Patient** | `dev.joshi@email.com` | `Patient@123` |
+LLM/OCR training packages are excluded from the production image. The image installs a CPU-only PyTorch/Transformers runtime for the optional handwriting model:
 
----
+```bash
+uv pip install --python .venv/bin/python -r requirements-training.txt
+.venv/bin/python scripts/generate_synthetic_ai_dataset.py
+.venv/bin/python scripts/train_small_llm.py
+```
 
-<div align="center">
-  <i>Developed for the Infosys Springboard Internship Program.</i><br>
-  <b>Building the future of patient care.</b>
-</div>
+Qwen2.5-0.5B-Instruct was LoRA fine-tuned on synthetic administrative examples; evaluation exposed unsafe medication answers, so that checkpoint is not approved. Qwen2.5-1.5B-Instruct Q4_K_M was benchmarked but hallucinated a medicine from ambiguous OCR and failed the structured tool-call test; it is not approved. TrOCR-small is fine-tuned on Kaggle Doctor's Handwritten Prescription BD word crops with held-out evaluation; its output is limited to unverified medicine-name candidates. See `docs/MODEL_TRAINING.md`. Keep datasets/checkpoints/weights out of Git.
+
+## OCR safety
+Uploads are size-limited and validated by signature and dimensions; PDFs are page-limited. OCR may misread names, strengths, decimals and dosage instructions. A clinician/pharmacist must verify every medicine and dose against the original. Never auto-correct or silently fill uncertain fields. See `docs/OCR_EVALUATION.md` for the measured experimental OCR results and current limitations.
+
+See `.env.example` for configuration. `AI_PROVIDER` defaults to `local`; the endpoint defaults to `http://127.0.0.1:8080/v1`. Model path, context length, threads and batch size are configurable.
+
+## S3-compatible model storage
+
+Model weights are deliberately excluded from Git and the Docker build context. When deploying to an S3-compatible object store such as Altare U3, configure `S3_ENDPOINT_URL`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. Set `LLM_OBJECT_KEY` to the GGUF object key and `LLM_SHA256` to its SHA-256; production local inference requires the hash. The container downloads and verifies the model at startup. The handwriting model can be supplied as a ZIP via `OCR_OBJECT_KEY`, `OCR_SHA256` and `HANDWRITING_OCR_MODEL` after evaluation. Keep access keys in the hosting provider's secret settings, never in the repository.
+
+## Known limitations
+
+See [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) for disabled workflows, AI/OCR safety limits, external integration status, and deployment boundaries.
+
+## Demo scope
+
+The pharmacy is an availability-only catalogue: it shows in-stock medicines and active patient-specific prescription matches. Prices, cart, ordering and payment are intentionally not part of this project. Admins can create local doctor demo accounts by setting an initial password; the project does not send email.
+
+Patient chat supports read-only access to the signed-in patient’s own appointments and prescriptions, plus appointment drafts. Clinical advice and unvalidated local-model responses are disabled.
+
+The default Docker image does not install PyTorch/TrOCR or llama.cpp. Printed OCR remains available through Tesseract; handwriting recognition and local LLM inference are separate opt-in build/runtime features. See docs/DEPLOYMENT.md before enabling either experimental runtime.

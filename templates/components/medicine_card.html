@@ -9,7 +9,6 @@
         <h4>{{ name }}</h4>
         <p>{{ dosage }}{% if frequency %} — {{ frequency }}{% endif %}</p>
         {% if doctor_name %}<p style="font-size:12px; opacity:0.6;">Prescribed by {{ doctor_name }}{% if duration %} ({{ duration }} days){% endif %}</p>{% endif %}
-        {% if cost %}<div class="medicine-cost localized-currency" data-amount="{{ cost }}">₹{{ cost }}</div>{% endif %}
     </div>
     {% if show_actions and prescription_id %}
     <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-end;">

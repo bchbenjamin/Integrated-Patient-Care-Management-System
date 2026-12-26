@@ -1,0 +1,14 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0+cpu
+transformers==4.57.6
+sentencepiece>=0.2,<1
+safetensors>=0.5,<1
+requests>=2.32.5,<3
+certifi>=2025.1.31
+idna>=3.10
+urllib3>=2.5,<3
+charset-normalizer>=3.4
+
+
+protobuf>=7.36.1,<8
+Pillow>=13,<14

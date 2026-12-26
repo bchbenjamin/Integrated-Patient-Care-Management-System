@@ -1,0 +1,11 @@
+--index-url https://download.pytorch.org/whl/cpu
+--extra-index-url https://pypi.org/simple
+torch>=2.6,<3
+transformers>=4.50,<5
+accelerate>=1.4,<2
+sentencepiece>=0.2,<1
+safetensors>=0.5,<1
+pylance>=15,<16
+jiwer>=3,<5
+Pillow>=12,<14
+protobuf>=5,<8

@@ -24,6 +24,9 @@
         <div class="alert alert-success" style="margin-bottom: 24px; background: var(--sage-mist); color: var(--forest-ink); padding: 12px; border-radius: 8px;">2-Step Verification has been successfully enabled.</div>
         {% endif %}
         
+        {% if request.query_params.get('disabled') %}
+        <div class="alert alert-success" style="margin-bottom: 24px; background: var(--sage-mist); color: var(--forest-ink); padding: 12px; border-radius: 8px;">2-Step Verification has been turned off.</div>
+        {% endif %}
         {% if request.query_params.get('error') %}
         <div class="alert alert-error" style="margin-bottom: 24px; background: #ffebee; color: #c62828; padding: 12px; border-radius: 8px;">Invalid verification code. Please try again.</div>
         {% endif %}
@@ -38,7 +41,8 @@
                 <p style="color: var(--charcoal); margin-bottom: 32px;">Your account is protected with an additional layer of security.</p>
                 
                 <form method="POST" action="/settings/totp/disable">
-                    {{ forms.button('Turn Off 2-Step Verification', type='submit', style='outline', kwargs='style="color: #c62828; border-color: #c62828;"') }}
+                    {{ forms.input('code', label='Current 6-digit authenticator code', required=True, kwargs='pattern="[0-9]{6}" autocomplete="off"') }}
+                    {{ forms.button('Verify and Turn Off', type='submit', style='outline', kwargs='style="color: #c62828; border-color: #c62828;"') }}
                 </form>
             </div>
         {% else %}

@@ -1,0 +1,77 @@
+services:
+  db:
+    image: mariadb:11.4
+    env_file: [../db.env]
+    ports: ["127.0.0.1:3308:3306"]
+    volumes:
+      - ease-health-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+  ease-health:
+    build:
+      context: .
+      args:
+        INSTALL_OCR_RUNTIME: "false"
+        INSTALL_LLM_RUNTIME: "false"
+    image: ease-health:local
+    init: true
+    ports: ["127.0.0.1:8000:8000"]
+    env_file: [../dev.env, ../voicebox.env]
+    environment:
+      APP_ENV: development
+      DB_HOST: db
+      DB_PORT: "3306"
+      UPLOAD_DIR: /data/uploads
+      LOCAL_LLM_MODEL_PATH: /models/ease-health-llm.gguf
+      LOCAL_LLM_ENABLED: "false"
+      LOCAL_LLM_REQUIRED: "false"
+      OCR_RUNTIME_ENABLED: "false"
+      VOICE_INPUT_ENABLED: "true"
+      VOICEBOX_URL: http://voicebox:8790
+      VOICEBOX_STT_MODEL_ID: stt
+      VOICE_MAX_UPLOAD_BYTES: "10485760"
+    volumes:
+      - ease-health-data:/data
+      - ease-health-models:/models
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+  voicebox:
+    build:
+      context: ../voicebox-src
+      dockerfile: Dockerfile
+    image: voicebox:local
+    init: true
+    env_file: [../voicebox.env]
+    ports: ["127.0.0.1:8790:8790"]
+    cpus: 4.0
+    mem_limit: 4g
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8790/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+volumes:
+  ease-health-db:
+  ease-health-data:
+  ease-health-models:

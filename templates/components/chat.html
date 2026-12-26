@@ -1,4 +1,4 @@
-{% macro ai_chat(user_name, default_message="Hello! I'm Ease, your health companion. How can I help?", endpoint='/chat') %}
+{% macro ai_chat(user_name, default_message="Ask to view your recorded appointments or prescriptions, or draft an appointment with the doctor, date and time. Clinical advice and other AI responses are disabled while the local model is safety-tested.", endpoint='/chat') %}
 <style>
 /* CSS for floating widget */
 .chat-widget-container {
@@ -176,22 +176,25 @@
     border-bottom-right-radius: 4px;
     margin-left: auto;
 }
-.chat-input-bar {
-    padding: 12px;
-    border-top: 1px solid var(--border-mist, #efeeeb);
-    background: var(--cream-paper, #fffefc);
-    display: flex;
-    gap: 8px;
-    align-items: center;
-}
-.chat-input-bar input[type="text"] {
-    flex-grow: 1;
-    min-width: 0;
-    padding: 10px;
-    border: 1px solid var(--border-mist, #efeeeb);
-    border-radius: 14px;
-    background: var(--cream-paper, #fffefc);
-}
+.chat-input-area{padding:12px 14px;border-top:1px solid var(--border-mist,#efeeeb);background:linear-gradient(180deg,#fffefc,#fbfcf8)}
+.chat-input-bar{display:flex;gap:8px;align-items:flex-end;padding:8px;border:1px solid rgba(15,62,23,.13);border-radius:20px;background:#fff;box-shadow:0 5px 20px rgba(15,62,23,.055)}
+.chat-input-bar textarea{flex:1;min-width:0;min-height:42px;max-height:120px;resize:none;overflow-y:auto;padding:11px 3px 8px;border:0;outline:0;box-shadow:none;background:transparent;color:var(--forest-ink,#0f3e17);font:14px/1.5 var(--font-suisse-intl,'Inter',sans-serif)}
+.chat-composer-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;padding:0;border:0;border-radius:13px;background:#f1f6ef;color:#245a2d;cursor:pointer}
+.chat-voice-btn.recording{background:#fff0ed;color:#b33c32;animation:voicePulse 1.5s infinite}
+.chat-send-btn{min-height:42px;padding:0 16px;border:0;border-radius:14px;background:var(--forest-ink,#0f3e17);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.chat-composer-hint{display:flex;justify-content:space-between;gap:8px;padding:7px 5px 0;color:#7d897e;font-size:10px}
+.voice-consent-card{display:none;margin:0 0 10px;padding:13px;border:1px solid #e5d9b8;border-radius:15px;background:#fffaf0;color:#51452d}
+.voice-consent-card.active{display:block}.voice-consent-title{font-size:12px;font-weight:700;margin-bottom:5px}.voice-consent-card p{font-size:11px;line-height:1.5;margin:0}
+.voice-consent-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}.voice-consent-actions button{padding:7px 12px;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer}
+.voice-consent-cancel{border:1px solid #e4dcc8;background:white;color:#65583e}.voice-consent-accept{border:1px solid #244d2a;background:#244d2a;color:white}
+.voice-live-panel{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:11px 13px;border:1px solid rgba(15,62,23,.12);border-radius:15px;background:linear-gradient(110deg,#f2f8f0,#fbfdf9)}
+.voice-live-panel[hidden]{display:none}.voice-live-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px}.voice-live-title{font-size:12px;font-weight:700}
+.voice-live-caption{overflow:hidden;color:#6f7e70;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.voice-waveform{display:flex;align-items:center;gap:3px;width:30px;height:28px}.voice-waveform span{width:3px;height:7px;border-radius:4px;background:#4b8b56}
+.voice-live-panel[data-state="recording"] .voice-waveform span{animation:voiceWave .8s ease-in-out infinite alternate}
+.voice-stop-btn{padding:7px 11px;border:1px solid rgba(15,62,23,.14);border-radius:10px;background:white;color:#245a2d;font-size:10px;font-weight:700;cursor:pointer}
+@keyframes voiceWave{from{transform:scaleY(.45)}to{transform:scaleY(1.4)}}@keyframes voicePulse{50%{box-shadow:0 0 0 6px rgba(207,91,76,.1)}}
+@media(max-width:480px){.chat-input-area{padding:10px 10px calc(12px + env(safe-area-inset-bottom))}.chat-input-bar{gap:5px;padding:6px}.chat-composer-icon{flex-basis:36px;width:36px;height:36px}.chat-send-btn{min-height:40px;padding:0 12px}.chat-send-label{display:none}.chat-composer-hint{font-size:9px}}
 .chat-fullscreen {
     display: none;
     position: fixed;
@@ -237,6 +240,31 @@
     display: flex;
     gap: 16px;
 }
+.chat-input-bar .chat-composer-icon{width:40px;margin:0;padding:0;flex:0 0 40px}
+.chat-input-bar .chat-send-btn{width:auto;margin:0;padding:0 16px}
+@media(max-width:480px){.chat-input-bar .chat-composer-icon{width:36px;flex-basis:36px}.chat-input-bar .chat-send-btn{padding:0 12px}}
+/* Polished local dictation states */
+.voice-live-panel:not([data-state="recording"]) .voice-live-actions { display:none; }
+.voice-live-panel { position:relative; min-height:54px; box-shadow:0 5px 18px rgba(15,62,23,.045); transition:background .2s ease,border-color .2s ease; }
+.voice-live-panel[data-state="recording"] { background:linear-gradient(110deg,#fff4f1,#fffaf8); border-color:rgba(179,60,50,.22); }
+.voice-live-panel[data-state="transcribing"] { background:linear-gradient(110deg,#f1f5ff,#fbfcff); border-color:rgba(68,96,160,.2); }
+.voice-live-panel[data-state="ready"] { background:linear-gradient(110deg,#eef8ef,#fbfdf9); border-color:rgba(48,119,62,.2); }
+.voice-live-panel[data-state="error"] { background:#fff7f5; border-color:rgba(179,60,50,.22); }
+.voice-waveform { flex:0 0 34px; justify-content:center; }
+.voice-waveform span { height:8px; transition:height .2s ease; }
+.voice-live-panel[data-state="recording"] .voice-waveform span { background:#c45b50; animation:voiceWave .72s ease-in-out infinite alternate; }
+.voice-live-panel[data-state="recording"] .voice-waveform span:nth-child(2n) { animation-delay:.16s; }
+.voice-live-panel[data-state="recording"] .voice-waveform span:nth-child(3n) { animation-delay:.31s; }
+.voice-live-panel[data-state="transcribing"] .voice-waveform span { background:#6e83b7; animation:voiceWave 1.1s ease-in-out infinite alternate; }
+.voice-live-actions { display:flex; align-items:center; gap:7px; flex:0 0 auto; }
+.voice-cancel-btn,.voice-stop-btn { padding:8px 11px; border-radius:11px; font-size:10px; font-weight:700; cursor:pointer; white-space:nowrap; }
+.voice-cancel-btn { border:1px solid #eadbd7; background:#fff; color:#80514b; }
+.voice-stop-btn { border:1px solid #244d2a; background:#244d2a; color:#fff; }
+.chat-voice-btn.recording { background:#fff0ed; color:#b33c32; box-shadow:0 0 0 5px rgba(196,91,80,.1); }
+.chat-voice-btn.transcribing { background:#eef2ff; color:#526a9f; }
+.chat-voice-btn:disabled { opacity:.58; cursor:not-allowed; }
+@media(max-width:480px) { .voice-live-panel { gap:8px; padding:9px; } .voice-live-actions { gap:5px; } .voice-cancel-btn,.voice-stop-btn { padding:8px 9px; font-size:9px; } .voice-live-caption { white-space:normal; } }
+
 </style>
 
 <div class="chat-widget-container" id="chat-widget">
@@ -260,7 +288,7 @@
                     <div class="chat-settings-menu" id="chat-settings-menu">
                         <div class="voice-controls flex-col" style="gap:8px;">
                             <label style="font-size:12px; display:flex; align-items:center; gap:4px; color:var(--forest-ink, #0f3e17);">
-                                <input type="checkbox" id="voice-toggle" checked> Enable Voice
+                                <input type="checkbox" id="voice-toggle" checked> Read responses aloud
                             </label>
                             <select id="voice-select" style="font-size:11px; padding:4px; border-radius:4px; width:100%; border:1px solid var(--border-mist, #efeeeb);"></select>
                         </div>
@@ -291,23 +319,25 @@
             </div>
         </div>
         
-        <div class="chat-input-bar">
-            <!-- File upload button -->
-            <button type="button" class="btn-icon" onclick="document.getElementById('ocr-file-input').click()" title="Upload prescription image" style="background:transparent; border:none; padding:8px;">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--forest-ink, #0f3e17)" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
-            </button>
+        <div class="chat-input-area">
+          <div class="voice-consent-card" id="voice-consent-card" role="group" aria-labelledby="voice-consent-title">
+            <div class="voice-consent-title" id="voice-consent-title">Before you use voice input</div>
+            <p>Your recording is sent to the Ease Health server and transcribed by its private local speech model. It is not sent to a third-party transcription provider, and the app does not save the audio. You can review and edit the transcript before sending.</p>
+            <div class="voice-consent-actions"><button type="button" class="voice-consent-cancel" onclick="EaseVoice.dismissVoiceConsent()">Not now</button><button type="button" class="voice-consent-accept" onclick="EaseVoice.acceptVoiceConsent()">Continue</button></div>
+          </div>
+          <div class="voice-live-panel" id="voice-live-panel" data-state="idle" role="status" aria-live="polite" hidden>
+            <div class="voice-waveform" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="voice-live-copy"><span class="voice-live-title" id="voice-live-title">Listening</span><span class="voice-live-caption" id="voice-live-caption">Speak naturally. Your words will appear in the message box.</span></div>
+            <div class="voice-live-actions"><button type="button" class="voice-cancel-btn" onclick="EaseVoice.cancelRecording()">Cancel</button><button type="button" class="voice-stop-btn" onclick="EaseVoice.stopRecording()">Finish &amp; transcribe</button></div>
+          </div>
+          <div class="chat-input-bar">
+            <button type="button" class="chat-composer-icon" onclick="document.getElementById('ocr-file-input').click()" title="Attach file" aria-label="Attach file"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg></button>
             <input type="file" id="ocr-file-input" accept="image/*,.pdf" style="display:none" onchange="handleFileSelect(this)">
-            
-            <!-- Text input -->
-            <input type="text" id="chat-input" placeholder="Type your query..." onkeypress="if(event.key === 'Enter') sendMessage()" style="min-width: 0; flex-grow: 1;">
-            
-            <!-- Voice input button -->
-            <button type="button" class="btn-icon" id="voice-input-btn" onclick="toggleVoiceInput()" title="Voice input" style="background:transparent; border:none; padding:8px;">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--forest-ink, #0f3e17)" stroke-width="2"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-            </button>
-            
-            <!-- Send button -->
-            <button type="button" class="btn-primary" style="width:auto; margin:0; padding: 10px 16px;" onclick="sendMessage()">Send</button>
+            <textarea id="chat-input" rows="1" aria-label="Message to Ease" placeholder="Ask Ease anything about your records..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage();}" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,120)+'px';"></textarea>
+            <button type="button" class="chat-composer-icon chat-voice-btn" id="voice-input-btn" onclick="toggleVoiceInput()" title="Dictate a message" aria-label="Start voice dictation" aria-pressed="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg></button>
+            <button type="button" class="chat-send-btn" onclick="sendMessage()" aria-label="Send message"><span class="chat-send-label">Send</span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></button>
+          </div>
+          <div class="chat-composer-hint"><span>Review and edit your message before sending.</span><span>Enter to send · Shift + Enter for a new line</span></div>
         </div>
     </div>
 </div>

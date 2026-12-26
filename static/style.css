@@ -2008,3 +2008,13 @@ input:focus, select:focus, textarea:focus {
     break-inside: avoid;
   }
 }
+
+/* AI confirmation forms follow DESIGN.md: square geometry, clear labels and no shadows. */
+.chat-action-form { border-radius: 0 !important; box-shadow: none !important; }
+.chat-action-form input, .chat-action-form select, .chat-action-form textarea,
+.chat-action-form button { border-radius: 0 !important; box-shadow: none !important; }
+.chat-action-form input:focus-visible, .chat-action-form select:focus-visible,
+.chat-action-form textarea:focus-visible, .chat-action-form button:focus-visible {
+    outline: 2px solid var(--forest-ink);
+    outline-offset: 2px;
+}

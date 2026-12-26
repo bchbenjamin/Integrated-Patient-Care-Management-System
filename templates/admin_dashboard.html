@@ -52,34 +52,11 @@
         {% endif %}
     {% endcall %}
 
-    {% call c.card(title='Pending Pharmacy Orders', style='default', delay='0.35s') %}
-        <p style="font-size: 14px; color: var(--charcoal); opacity: 0.8; margin-bottom: 16px;">No real pending orders. Dummy data shown as placeholder.</p>
-        <div style="overflow-x: auto;">
-            <table style="width:100%; border-collapse: collapse; text-align:left;">
-                <tr style="border-bottom:1px solid var(--border-mist);">
-                    <th style="padding:12px 8px; color:var(--charcoal); font-weight:600;">Order ID</th>
-                    <th style="padding:12px 8px; color:var(--charcoal); font-weight:600;">Patient Email</th>
-                    <th style="padding:12px 8px; color:var(--charcoal); font-weight:600;">Total</th>
-                    <th style="padding:12px 8px; color:var(--charcoal); font-weight:600;">Action</th>
-                </tr>
-                <!-- Dummy Order -->
-                <tr style="border-bottom:1px solid #eee;" id="dummy-order-row">
-                    <td style="padding:12px 8px; font-weight:bold;">#ORD-9912</td>
-                    <td style="padding:12px 8px;">patient@example.com</td>
-                    <td style="padding:12px 8px;">₹55.00</td>
-                    <td style="padding:12px 8px;">
-                        <form method="POST" action="/admin/mark_order_collected" style="margin:0;">
-                            <input type="hidden" name="email" value="patient@example.com">
-                            <input type="hidden" name="name" value="Jane Doe">
-                            <button type="submit" class="btn-primary" style="padding: 6px 12px; font-size: 12px;">Mark Collected</button>
-                        </form>
-                    </td>
-                </tr>
-            </table>
-        </div>
-    {% endcall %}
 
     {% call c.card(title='Manage Doctors', style='sage', delay='0.4s') %}
+        <p style="color:var(--charcoal);">Create a local demo doctor account. Set an initial password and share it with the test user securely. No email is sent.</p>
+        {% if doctor_created %}<p role="status" class="badge badge-success">Doctor account created successfully.</p>{% endif %}
+        {% if doctor_error %}<p role="alert" class="badge badge-warning">Could not create doctor: {{ doctor_error|replace('_', ' ') }}.</p>{% endif %}
         <form method="POST" action="/admin/add_doctor" style="display: flex; flex-direction: column; gap: 16px;">
             <div class="form-grid">
                 {{ forms.input('full_name', label='Doctor Name', required=True) }}
@@ -93,8 +70,13 @@
                     </select>
                 </div>
                 {{ forms.input('experience_years', label='Experience (Years)', type='number', required=True) }}
+                <div class="form-group">
+                    <label for="initial_password">Initial Password</label>
+                    <input id="initial_password" name="initial_password" type="password" required minlength="8" maxlength="72" autocomplete="new-password">
+                    <small>Must include uppercase, number and special character.</small>
+                </div>
             </div>
-            {{ forms.button('Add Doctor & Send Invitation', type='submit', style='primary', kwargs='style="align-self: flex-start;"') }}
+            <button type="submit" class="btn-primary" style="align-self:flex-start;">Create Doctor Account</button>
         </form>
     {% endcall %}
 </div>

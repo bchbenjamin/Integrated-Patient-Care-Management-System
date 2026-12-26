@@ -1,63 +1,48 @@
-"""Pharmacy router — displays available medicines for patients.
-
-Shows two categories:
-1. OTC medicines: available to everyone without prescription
-2. Prescription medicines: only those matching the patient's active prescriptions
-"""
+"""Patient-facing, availability-only medicine catalogue."""
+import asyncio
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from app.core.db import fetch_all, fetch_one
 
 router = APIRouter()
 templates = Jinja2Templates(directory="templates")
 
-
-@router.get("/pharmacy", response_class=HTMLResponse)
+@router.get("/pharmacy")
 async def pharmacy_page(request: Request):
-    """Display the pharmacy page with OTC and prescribed medicines."""
     user = request.session.get("user")
-    if not user or user['role'] != 'patient':
-        return RedirectResponse("/login")
-    
-    # Fetch all OTC medicines in stock
-    otc_medicines = fetch_all(
-        "SELECT * FROM pharmacy_stock WHERE category = 'otc' AND quantity > 0 ORDER BY medicine_name"
-    )
-    
-    otc_medicines = [dict(m) for m in otc_medicines]
-    
-    # Fetch prescription medicines matching this patient's active prescriptions
-    patient = fetch_one("SELECT id FROM patients WHERE user_id = %s", (user['id'],))
-    prescribed_medicines = []
+    if not user or user["role"] != "patient":
+        return RedirectResponse("/login", status_code=303)
+    patient = fetch_one("SELECT id FROM patients WHERE user_id=%s", (user["id"],))
+    otc = fetch_all("""SELECT id,medicine_name,generic_name,description,dosage_form,strength,
+        quantity,image_url FROM pharmacy_stock
+        WHERE category='otc' AND quantity>0 ORDER BY medicine_name""")
+    prescribed = []
     if patient:
-        records = fetch_all("""
-            SELECT ps.*, p.dosage as prescribed_dosage, p.frequency as prescribed_frequency,
-                   p.duration_days, u.full_name as doctor_name
-            FROM pharmacy_stock ps
-            INNER JOIN prescriptions p ON LOWER(ps.medicine_name) = LOWER(p.medicine_name)
-            INNER JOIN doctors d ON p.doctor_id = d.id
-            INNER JOIN users u ON d.user_id = u.id
-            WHERE p.patient_id = %s AND ps.quantity > 0
-        """, (patient['id'],))
-        prescribed_medicines = [dict(m) for m in records]
-
-    import asyncio
+        prescribed = fetch_all("""SELECT DISTINCT ps.id,ps.medicine_name,ps.generic_name,
+            ps.description,ps.dosage_form,ps.strength,ps.quantity,ps.image_url,
+            p.dosage AS prescribed_dosage,p.frequency AS prescribed_frequency,
+            p.duration_days,u.full_name AS doctor_name
+            FROM pharmacy_stock ps JOIN prescriptions p
+            ON LOWER(ps.medicine_name)=LOWER(p.medicine_name)
+            JOIN doctors d ON p.doctor_id=d.id JOIN users u ON d.user_id=u.id
+            WHERE p.patient_id=%s AND ps.quantity>0
+            AND (p.start_date IS NULL OR p.start_date<=CURDATE())
+            AND (p.end_date IS NULL OR p.end_date>=CURDATE())
+            ORDER BY ps.medicine_name""", (patient["id"],))
     from app.services.medicine_details import get_medicine_image
-    
-    async def attach_images(meds):
-        tasks = [get_medicine_image(m['medicine_name']) for m in meds]
-        images = await asyncio.gather(*tasks)
-        for m, img in zip(meds, images):
-            fallback = f"https://placehold.co/400x300/e1f4df/0f3e17?text={m['medicine_name'].replace(' ', '+')}"
-            m['image_url'] = img or fallback
-            
-    await attach_images(otc_medicines)
-    await attach_images(prescribed_medicines)
-    
-    return templates.TemplateResponse(request=request, name="pharmacy.html", context={
-        "request": request,
-        "user": user,
-        "otc_medicines": otc_medicines,
-        "prescribed_medicines": prescribed_medicines,
-    })
+    async def images(rows):
+        results = await asyncio.gather(
+            *(get_medicine_image(m["medicine_name"]) for m in rows),
+            return_exceptions=True)
+        for med, result in zip(rows, results):
+            med["image_url"] = (result if isinstance(result,str) and result.startswith("https://")
+                else med.get("image_url") or
+                "https://placehold.co/400x300/e1f4df/0f3e17?text=Medicine")
+    await images(otc)
+    await images(prescribed)
+    for medicine in [*otc, *prescribed]:
+        medicine.pop("price", None)
+    return templates.TemplateResponse(request=request,name="pharmacy.html",context={
+        "request":request,"user":user,"otc_medicines":otc,
+        "prescribed_medicines":prescribed})

@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS pharmacy_stock (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    medicine_name VARCHAR(255) NOT NULL,
+    medicine_name VARCHAR(255) NOT NULL UNIQUE,
     generic_name VARCHAR(255),
     category ENUM('otc', 'prescription') NOT NULL DEFAULT 'otc',
     description TEXT,
@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS pharmacy_stock (
 );
 
 -- Seed with common OTC medicines
-INSERT INTO pharmacy_stock (medicine_name, generic_name, category, description, dosage_form, strength, price, quantity, requires_prescription) VALUES
+INSERT IGNORE INTO pharmacy_stock (medicine_name, generic_name, category, description, dosage_form, strength, price, quantity, requires_prescription) VALUES
 ('Paracetamol', 'Acetaminophen', 'otc', 'Pain reliever and fever reducer', 'Tablet', '500mg', 2.99, 500, FALSE),
 ('Ibuprofen', 'Ibuprofen', 'otc', 'Anti-inflammatory pain reliever', 'Tablet', '200mg', 4.49, 300, FALSE),
 ('Cetirizine', 'Cetirizine HCl', 'otc', 'Antihistamine for allergy relief', 'Tablet', '10mg', 5.99, 200, FALSE),
